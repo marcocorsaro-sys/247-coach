@@ -10,7 +10,8 @@ import { magPath, ml } from "@/lib/site/magazine-i18n";
 export const revalidate = 1800;
 type Props = { params: Promise<{ lang: string }> };
 
-export function generateStaticParams() { return isAiCoachMode() ? LANGS.map((lang) => ({ lang })) : []; }
+// alla build solo italiano e inglese: le altre lingue si generano alla prima visita
+export function generateStaticParams() { return isAiCoachMode() ? [{ lang: "it" }, { lang: "en" }] : []; }
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang } = await params;
   if (!isLang(lang)) return {};

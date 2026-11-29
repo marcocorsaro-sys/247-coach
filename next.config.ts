@@ -12,7 +12,14 @@ const nextConfig: NextConfig = {
   // iCloud, quindi in sviluppo scriviamo la build lì, rendendola immune agli
   // sfratti. In produzione (Vercel) si usa la `.next` standard.
   ...(isDev ? { distDir: ".next.nosync" } : {}),
+  // La build prepara circa 2.000 pagine che leggono dal database. In parallelo pieno, o con due build
+  // sovrapposte, il database smette di rispondere (successo il 26 e il 29/11/2026). Meno lavoratori e
+  // poche pagine per volta: la build dura di più ma non mette in ginocchio il sito.
+  staticPageGenerationTimeout: 180,
   experimental: {
+    cpus: 2,
+    staticGenerationMaxConcurrency: 3,
+    staticGenerationRetryCount: 2,
     serverActions: {
       // L'import dello storico manda l'intero .xlsx alla server action, e il
       // limite predefinito è 1 MB: le tabelle vere lo superano appena hanno
