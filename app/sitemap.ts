@@ -7,6 +7,7 @@ import { availableLangsMap, hasLang } from "@/lib/site/seoLangs";
 import { COACH_PAGES, coachPath } from "@/lib/site/coach";
 import { EDITIONS, athletesPath, editionPath } from "@/lib/site/athletes";
 import { RANK_COUNTRIES, equivPath, rankPath } from "@/lib/site/career";
+import { recapPath, recentEditions } from "@/lib/site/magazineDesk";
 import { TOPIC_FACET, dataFacetPath, dataFacetsFor, facetPath, facetsFor } from "@/lib/site/facets";
 
 export const revalidate = 3600;
@@ -26,6 +27,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const l of ["en", "it"] as const) {
     out.push({ url: `${base}${athletesPath(l)}`, changeFrequency: "weekly", priority: 0.8 });
     out.push({ url: `${base}${equivPath(l)}`, changeFrequency: "monthly", priority: 0.8 });
+    for (const e of recentEditions(120, 60)) out.push({ url: `${base}${recapPath(l, e.id)}`, lastModified: new Date(`${e.date}T20:00:00Z`), changeFrequency: "monthly", priority: 0.7 });
     out.push({ url: `${base}${rankPath(l)}`, changeFrequency: "weekly", priority: 0.7 });
     for (const m of ["full", "half"] as const) for (const c of RANK_COUNTRIES) out.push({ url: `${base}${rankPath(l, { c, m }).replace(/&/g, "&amp;")}`, changeFrequency: "weekly", priority: 0.5 });
     for (const e of EDITIONS) out.push({ url: `${base}${editionPath(l, e.id)}`, changeFrequency: "monthly", priority: 0.6 });

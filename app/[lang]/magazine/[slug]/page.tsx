@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isAiCoachMode } from "@/lib/ai/mode";
-import { isLang, LANGS, OG_LOCALE, SOURCE_LANG, racesPath, type Lang } from "@/lib/i18n/config";
+import { isLang, LANGS, LOCALE, OG_LOCALE, SOURCE_LANG, racesPath, type Lang } from "@/lib/i18n/config";
 import { getDict, tr } from "@/lib/i18n";
 import { mdToHtml } from "@/lib/site/md";
 import { availableLangs, seoFor } from "@/lib/site/seoLangs";
@@ -12,6 +12,8 @@ import { listRaces } from "@/lib/site/races";
 import { getPost } from "@/lib/site/magazine-read";
 import { magPath, ml } from "@/lib/site/magazine-i18n";
 import type { Finisher } from "@/lib/site/magazine";
+import { RecapPage } from "@/components/site/Magazine";
+import { RECAP_PREFIX, getRecap, magLang, recapDek, recapEdition, recapHeadline, recapPath } from "@/lib/site/magazineDesk";
 
 export const revalidate = 1800;
 type Props = { params: Promise<{ lang: string; slug: string }> };
@@ -19,6 +21,15 @@ type Props = { params: Promise<{ lang: string; slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang, slug } = await params;
   if (!isLang(lang)) return {};
+  if (slug.startsWith(RECAP_PREFIX)) {
+    const e = recapEdition(slug.slice(RECAP_PREFIX.length));
+    if (!e) return {};
+    const l2 = magLang(lang), r = await getRecap(e, 1, false);
+    const title = recapHeadline(r, l2), description = recapDek(r, l2, LOCALE[lang]);
+    // testo solo in italiano e inglese: le altre lingue rimandano all'inglese
+    const can = recapPath(lang === "it" ? "it" : "en", e.id);
+    return { title: `${title} · 24/7 Coach`, description, robots: lang === "it" || lang === "en" ? undefined : { index: false, follow: true }, alternates: { canonical: can, languages: { it: recapPath("it", e.id), en: recapPath("en", e.id), "x-default": recapPath("en", e.id) } }, openGraph: { locale: OG_LOCALE[lang], type: "article", title, description } };
+  }
   const p = await getPost(slug, lang);
   if (!p) return {};
   return { title: `${p.title} · 24/7 Coach`, description: p.dek ?? undefined, ...seoFor(lang, await availableLangs("site_magazine_translations", (p as unknown as { id: string }).id), (x) => magPath(x, slug)), openGraph: { locale: OG_LOCALE[lang], type: "article" } };
@@ -33,6 +44,11 @@ export default async function PostPage({ params }: Props) {
   const { lang: l, slug } = await params;
   if (!isLang(l)) notFound();
   const lang: Lang = l;
+  if (slug.startsWith(RECAP_PREFIX)) {
+    const e = recapEdition(slug.slice(RECAP_PREFIX.length));
+    if (!e) notFound();
+    return <RecapPage lang={lang} t={tr(await getDict(lang))} e={e} />;
+  }
   const p = await getPost(slug, lang);
   if (!p) notFound();
   const t = tr(await getDict(lang));
