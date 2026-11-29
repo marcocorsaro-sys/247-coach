@@ -37,6 +37,21 @@ export async function GET(req: Request) {
       const fresh = editions.filter((e) => !known.has(e.id)), changed = editions.filter((e) => known.has(e.id) && known.get(e.id) !== (e.sha256 ?? null));
       return NextResponse.json({ ok: true, total, fetched: editions.length, synced: known.size, new: fresh.length, changed: changed.length, fields: editions[0] ? Object.keys(editions[0]) : [], first: editions.slice(0, 3), newIds: fresh.slice(0, 800).map((e) => e.id), changedIds: changed.slice(0, 200).map((e) => e.id) });
     }
+    if (action === "baseline" || action === "pending") {
+      // Il database è stato caricato dallo ZIP del 27/11/2026: le edizioni che il feed non ha più riscaricato
+      // da allora sono già allineate (baseline); le altre restano da confrontare (pending).
+      const before = u.searchParams.get("before") ?? "2026-11-28";
+      const { editions } = await feedCatalog();
+      const old = editions.filter((e) => String(e.fetched_at ?? "") < before), rest = editions.filter((e) => String(e.fetched_at ?? "") >= before);
+      if (action === "pending") return NextResponse.json({ ok: true, pending: rest.map((e) => ({ id: e.id, date: e.date, rows: e.record_count, fetched_at: e.fetched_at, sha256: String(e.sha256 ?? "").slice(0, 12), meta: e.upstream_metadata, alias_of: e.alias_of })) });
+      const admin = createAdminClient(); let n = 0;
+      for (let i = 0; i < old.length; i += 200) {
+        const { error } = await admin.from("feed_editions").upsert(old.slice(i, i + 200).map((e) => ({ id: e.id, edition_id: String(e.source_edition_id ?? ""), sha256: String(e.sha256 ?? ""), rows: Number(e.record_count ?? 0), status: "ok", synced_at: new Date().toISOString(), seen_at: new Date().toISOString() })));
+        if (error) return NextResponse.json({ ok: false, error: error.message, done: n });
+        n += Math.min(200, old.length - i);
+      }
+      return NextResponse.json({ ok: true, baseline: n, pending: rest.length });
+    }
     return NextResponse.json({ ok: false, error: "azione sconosciuta" }, { status: 400 });
   } catch (e) { return fail(e); }
 }
