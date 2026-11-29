@@ -258,7 +258,7 @@ async function AthletePage({ l, a, results }: { l: AthLang; a: Athlete; results:
         <section className="ld-sec">
           <div className="ld-wrap">
             <div className="ld-sechead"><h2>{x.vs}</h2><p>{x.vsLead}</p></div>
-            <AthleteSearch base={athletesPath(l)} race={lastRace} hrefFor={comparePath(l, [a.slug, "{slug}"]).replace("%7Bslug%7D", "{slug}")} txt={{ ph: x.searchPh, none: x.none, typeMore: x.typeMore, race1: x.race1, raceN: x.raceN }} />
+            <AthleteSearch base={athletesPath(l)} hrefFor={comparePath(l, [a.slug, "{slug}"]).replace("%7Bslug%7D", "{slug}")} txt={{ ph: x.searchPh, none: x.none, typeMore: x.typeMore, race1: x.race1, raceN: x.raceN }} />
           </div>
         </section>
 
@@ -327,7 +327,7 @@ async function ComparePage({ l, sp }: { l: AthLang; sp: SP }) {
             {list.length < 4 ? (
               <div style={{ marginTop: 18 }}>
                 <p className="lab">{x.cmpAdd}</p>
-                <AthleteSearch base={athletesPath(l)} race={list.length ? race ?? undefined : undefined} hrefFor={addHref} txt={{ ph: x.searchPh, none: x.none, typeMore: x.typeMore, race1: x.race1, raceN: x.raceN }} autoFocus={!list.length} />
+                <AthleteSearch base={athletesPath(l)} hrefFor={addHref} txt={{ ph: x.searchPh, none: x.none, typeMore: x.typeMore, race1: x.race1, raceN: x.raceN }} autoFocus={!list.length} />
               </div>
             ) : null}
           </div>
