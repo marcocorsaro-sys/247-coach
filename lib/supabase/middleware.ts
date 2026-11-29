@@ -75,6 +75,13 @@ export async function updateSession(request: NextRequest) {
     path === "/opengraph-image" ||
     path === "/manifest.webmanifest";
 
+  // File che i programmi cercano a indirizzi fissi (/.well-known/…, *.json, *.txt, *.xml): se non
+  // esistono la risposta giusta è 404, non la pagina di accesso. Un manifest "trovato" ma in HTML
+  // viene letto come file rotto (per esempio /.well-known/ard.json dagli strumenti di verifica).
+  if (!user && !isPublic && (path.startsWith("/.well-known/") || /\.(json|txt|xml)$/.test(path))) {
+    return new NextResponse("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  }
+
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
