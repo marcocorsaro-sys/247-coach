@@ -13,6 +13,7 @@ import { eveningMessage } from "@/lib/notify/athlete";
 import { athletePerformance } from "@/lib/server/raceHistory";
 import { freshReadiness, readinessText } from "@/lib/server/readiness";
 import { loadIntervalsConnection } from "@/lib/server/intervals";
+import { syncIcuActivities } from "@/lib/server/icuSync";
 
 const GIORNI = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"];
 
@@ -120,6 +121,14 @@ export const TOOLS = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
   },
+  {
+    name: "sync_activities",
+    title: "Sincronizza adesso le attività",
+    description:
+      "Imports right now the athlete's latest completed activities from Intervals.icu (where the watch uploads through Garmin/Polar/Suunto/Coros/Wahoo), instead of waiting for the hourly automatic sync. Use it when the athlete asks to sync, or says a workout just done is missing. Returns the most recent activities after the sync. If the workout is still missing, it has not reached Intervals yet: the watch must first upload to its own app.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  },
 ] as const;
 
 // ----------------------------------------------------------------- helpers
@@ -225,7 +234,7 @@ export async function callTool(ctx: Ctx, name: string, args: Json): Promise<stri
         "PROSSIMI 7 GIORNI:",
         await planText(ctx, today, 1, false),
         "",
-        "COME FUNZIONA: la tabella viene rivista automaticamente ogni domenica sera in base agli allenamenti svolti e ai messaggi. L'atleta può scrivere al coach in qualsiasi momento (message_coach) o forzare una revisione subito (request_plan_review). Gli allenamenti arrivano sull'orologio tramite Intervals.icu e nel calendario personale. App: https://247coachai.com/atleta",
+        "COME FUNZIONA: la tabella viene rivista automaticamente ogni domenica sera in base agli allenamenti svolti e ai messaggi. L'atleta può scrivere al coach in qualsiasi momento (message_coach) o forzare una revisione subito (request_plan_review) o la sincronizzazione delle attività dell'orologio (sync_activities). Gli allenamenti arrivano sull'orologio tramite Intervals.icu e nel calendario personale. App: https://247coachai.com/atleta",
       ].filter((x) => x !== "").join("\n");
     }
     case "get_plan": {
@@ -310,6 +319,25 @@ export async function callTool(ctx: Ctx, name: string, args: Json): Promise<stri
         try { await weeklyReview(athleteId); } catch (e) { console.error("[mcp] weekly review fallita", (e as Error).message); }
       });
       return "Revisione avviata. La nuova tabella sarà pronta in 2-4 minuti nell'app, sull'orologio e nel calendario. Usa get_plan tra qualche minuto per vederla.";
+    }
+    case "sync_activities": {
+      const conn = await loadIntervalsConnection(admin as never, athleteId);
+      if (!conn) return "Nessun collegamento a Intervals.icu: l'atleta deve collegarlo nell'app (https://247coachai.com/atleta#dispositivi). Senza collegamento le attività dell'orologio non arrivano.";
+      const last = async () => {
+        const { data } = await admin.from("icu_activities" as never).select("start_date, discipline, name, distance_m, moving_time_s").eq("athlete_id", athleteId).order("start_date", { ascending: false }).limit(3);
+        return (data ?? []) as unknown as { start_date: string; discipline: string; name: string | null; distance_m: number | null; moving_time_s: number | null }[];
+      };
+      const before = (await last())[0]?.start_date ?? "";
+      const res = await syncIcuActivities(admin as never, athleteId, conn, 4);
+      if (!res.ok) return `Sincronizzazione non riuscita: Intervals.icu non ha risposto correttamente (${(res.detail ?? "errore").slice(0, 160)}). Riprova tra qualche minuto; se continua, va ricollegato Intervals nell'app.`;
+      const rows = await last();
+      const fresh = rows.filter((a) => a.start_date > before);
+      const line = (a: (typeof rows)[number]) => `- ${String(a.start_date).slice(0, 16).replace("T", " ")} UTC · ${a.discipline} · ${a.name ?? ""}${a.distance_m ? ` · ${(Number(a.distance_m) / 1000).toFixed(1)} km` : ""}${a.moving_time_s ? ` · ${hms(Number(a.moving_time_s))}` : ""}`;
+      return [
+        fresh.length ? `Sincronizzazione fatta: ${fresh.length === 1 ? "1 attività nuova" : `${fresh.length} attività nuove`}.` : "Sincronizzazione fatta: nessuna attività nuova rispetto a prima.",
+        rows.length ? `Ultime attività in archivio:\n${rows.map(line).join("\n")}` : "Nessuna attività in archivio.",
+        fresh.length ? "" : "Se manca un allenamento appena finito, non è ancora arrivato a Intervals.icu: l'orologio deve prima scaricare sulla sua app (Garmin Connect o simili), poi di solito bastano pochi minuti. Riprova dopo.",
+      ].filter(Boolean).join("\n");
     }
     default:
       throw new Error(`Tool sconosciuto: ${name}`);
