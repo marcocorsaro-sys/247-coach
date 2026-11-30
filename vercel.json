@@ -52,6 +52,14 @@
     {
       "path": "/api/site/racebot",
       "schedule": "30 15,17 * * *"
+    },
+    {
+      "path": "/api/ai/guard",
+      "schedule": "30 4 * * *"
+    },
+    {
+      "path": "/api/ai/guard?sunday=1",
+      "schedule": "30 19 * * 0"
     }
   ]
 }
