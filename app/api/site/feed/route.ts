@@ -19,6 +19,14 @@ export async function GET(req: Request) {
       const manifest = await feedGet<Record<string, unknown>>("/manifest.json");
       return NextResponse.json({ ok: true, configured: feedConfigured(), manifest });
     }
+    if (action === "get") {
+      // lettura libera (sola lettura) di un percorso del feed, per esplorare lo schema: risposta tagliata a `max` caratteri
+      const path = u.searchParams.get("path") ?? "/api/status", max = Math.min(Number(u.searchParams.get("max") ?? 20000) || 20000, 400000);
+      if (!path.startsWith("/")) return NextResponse.json({ ok: false, error: "path deve iniziare con /" }, { status: 400 });
+      const j = await feedGet<unknown>(path, 100000);
+      const text = JSON.stringify(j);
+      return NextResponse.json({ ok: true, path, size: text.length, truncated: text.length > max, keys: j && typeof j === "object" && !Array.isArray(j) ? Object.keys(j as object) : undefined, body: text.length > max ? text.slice(0, max) : j });
+    }
     if (action === "sample") {
       const id = u.searchParams.get("id") ?? "";
       const j = await feedGet<{ results: Record<string, unknown>[]; total: number }>(`/api/results?edition_id=${encodeURIComponent(id)}&offset=0&limit=3`);
