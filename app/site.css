@@ -607,3 +607,18 @@ html{scroll-padding-top:64px}
 @media (max-width:860px){.ld-map{grid-template-columns:minmax(0,1fr)}.ld-map-list{max-height:220px}.ld-map-box{min-height:460px}}
 .ld-map-msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--text-2);z-index:400;pointer-events:none}
 .ld-map-canvas.leaflet-container{background:#14110e;font:inherit}
+/* passaggi di gara */
+.ld-split-btn{background:none;border:1px solid var(--line-2);color:var(--text);border-radius:3px;padding:5px 9px;font:inherit;font-size:.8rem;cursor:pointer;white-space:nowrap}
+.ld-split-btn:hover{border-color:var(--lime);color:var(--lime)}
+.ld-split-back{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.66);display:flex;align-items:flex-end;justify-content:center}
+.ld-split-sheet{background:var(--bg-2);border:1px solid var(--line-2);border-bottom:0;width:min(640px,100%);max-height:86vh;overflow:auto;padding:18px max(16px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));border-radius:8px 8px 0 0;text-align:left}
+@media (min-width:720px){.ld-split-back{align-items:center}.ld-split-sheet{border-bottom:1px solid var(--line-2);border-radius:8px}}
+.ld-split-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px}
+.ld-split-head h3{font-size:1.15rem;margin-top:2px}
+.ld-split-scroll{overflow-x:auto}
+.ld .ld-split-table{width:100%;min-width:0;border-collapse:collapse}
+.ld-split-table th,.ld-split-table td{padding:7px 8px;border-bottom:1px solid var(--line);font-size:.9rem;white-space:nowrap}
+.ld-split-table th:first-child,.ld-split-table td:first-child{padding-left:0}
+@media (max-width:520px){.ld-split-table th,.ld-split-table td{padding:7px 5px;font-size:.84rem}.ld-split-table th{letter-spacing:.04em}}
+.ld-split-table i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:var(--text-3)}
+.ld-split-table .g-swim i{background:var(--swim)}.ld-split-table .g-bike i{background:var(--bike)}.ld-split-table .g-run i{background:var(--run)}

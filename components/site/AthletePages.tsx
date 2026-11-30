@@ -1,5 +1,6 @@
 // Pagine atleta: elenco/ricerca, scheda atleta, confronto, rimozione.
 // Usate da app/[lang]/athletes/... e app/[lang]/atleti/... (stesso codice, segmento per lingua).
+import Splits from "@/components/site/Splits";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -19,6 +20,7 @@ import { SITE, ORG_ID } from "@/lib/site/jsonld";
 import {
   ATH, COMPARE_SEG, EDITIONS, REMOVE_SEG, RESULTS_SEG, athLang, athletePath, athleteRedirect, athletesPath, comparePath, getRanking, delta, editionById, editionLabel, editionPath, fill, flag, getAthlete, getEditionResults, hms, raceLabel, removePath,
   type AthLang, type AthResult, type Athlete, type Edition, type RankMetric,
+  hasSplits,
 } from "@/lib/site/athletes";
 
 const SEG: Record<AthLang, string> = { en: "athletes", it: "atleti" };
@@ -151,7 +153,7 @@ function ResultsTable({ rows, l, x }: { rows: AthResult[]; l: AthLang; x: Record
   return (
     <div className="ld-scroll">
       <table>
-        <thead><tr><th>{x.date}</th><th>{x.race}</th><th>{x.ag}</th><th>{x.swim}</th><th>T1</th><th>{x.bike}</th><th>T2</th><th>{x.run}</th><th>{x.finish}</th><th>{x.overall}</th><th>{x.agRank}</th></tr></thead>
+        <thead><tr><th>{x.date}</th><th>{x.race}</th><th>{x.ag}</th><th>{x.swim}</th><th>T1</th><th>{x.bike}</th><th>T2</th><th>{x.run}</th><th>{x.finish}</th><th>{x.overall}</th><th>{x.agRank}</th><th aria-hidden="true" /></tr></thead>
         <tbody>
           {rows.map((r) => {
             const href = editionById(r.edition_id) ? editionPath(l, r.edition_id) : raceHref(r, l);
@@ -163,6 +165,7 @@ function ResultsTable({ rows, l, x }: { rows: AthResult[]; l: AthLang; x: Record
                 <td className="num">{hms(r.swim)}</td><td className="num">{hms(r.t1)}</td><td className="num">{hms(r.bike)}</td><td className="num">{hms(r.t2)}</td><td className="num">{hms(r.run)}</td>
                 <td className="num"><b>{r.status === "FIN" ? hms(r.finish) : statusTxt(x, r.status) || "–"}</b></td>
                 <td className="num">{r.status === "FIN" ? r.rank_overall ?? "–" : "–"}</td><td className="num">{r.status === "FIN" ? r.rank_ag ?? "–" : "–"}</td>
+                <td>{r.source_row != null && hasSplits(r.edition_id) && (r.swim || r.bike || r.run) ? <Splits e={r.edition_id} r={r.source_row} b={r.bib} name={raceLabel(r)} lang={l} /> : null}</td>
               </tr>
             );
           })}
@@ -662,7 +665,7 @@ export async function EditionPage({ lang, seg, seg0, id, sp }: { lang: string; s
             <p className="note" style={{ marginTop: 14 }}>{fill(x.edFound, { n: n(total) })}{pages > 1 ? ` · ${fill(x.edPage, { p: page, n: pages })}` : ""}</p>
             <div className="ld-scroll" style={{ marginTop: 8 }}>
               <table className="ld-edrank">
-                <thead><tr><th>{x.edPos}</th><th>{x.edName}</th><th>{x.ag}</th><th>{x.swim}</th><th>T1</th><th>{x.bike}</th><th>T2</th><th>{x.run}</th><th>{x.finish}</th></tr></thead>
+                <thead><tr><th>{x.edPos}</th><th>{x.edName}</th><th>{x.ag}</th><th>{x.swim}</th><th>T1</th><th>{x.bike}</th><th>T2</th><th>{x.run}</th><th>{x.finish}</th><th aria-hidden="true" /></tr></thead>
                 <tbody>
                   {rows.map((r, i) => (
                     <tr key={`${r.edition_id}-${r.bib}-${i}`}>
@@ -671,6 +674,7 @@ export async function EditionPage({ lang, seg, seg0, id, sp }: { lang: string; s
                       <td>{r.age_group ?? "–"}</td>
                       <td className="num">{hms(r.swim)}</td><td className="num">{hms(r.t1)}</td><td className="num">{hms(r.bike)}</td><td className="num">{hms(r.t2)}</td><td className="num">{hms(r.run)}</td>
                       <td className="num"><b>{hms(r.finish)}</b></td>
+                      <td>{r.source_row != null && hasSplits(r.edition_id) ? <Splits e={r.edition_id} r={r.source_row} b={r.bib} name={`${r.name ?? `#${r.bib ?? ""}`} · ${hms(r.finish)}`} lang={l} /> : null}</td>
                     </tr>
                   ))}
                 </tbody>

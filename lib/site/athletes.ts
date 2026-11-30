@@ -4,6 +4,7 @@
 // all'inglese. Il nome sta solo in ath_athletes: chi chiede la rimozione viene
 // cancellato da lì e i suoi risultati restano anonimi.
 // ============================================================================
+import splitEditions from "./data/splitEditions.json";
 import type { Lang } from "@/lib/i18n/config";
 import { createPublicClient } from "@/lib/supabase/public";
 import editionsData from "./data/editions.json";
@@ -25,6 +26,9 @@ export const editionPath = (l: Lang | string, editionId: string) => `${athletesP
 /** Edizioni di cui abbiamo la classifica (2017-2026), dalla più recente. */
 export type Edition = { id: string; key: string; slug: string | null; name: string; cat: "full" | "half"; y: number; date: string; fin: number; st: number | null };
 export const EDITIONS = editionsData as Edition[];
+/** Edizioni di cui la fonte pubblica i passaggi intermedi (checkpoint). */
+const SPLIT_EDS = new Set(splitEditions as string[]);
+export const hasSplits = (editionId: string) => SPLIT_EDS.has(editionId);
 const ED_BY_ID = new Map(EDITIONS.map((e) => [e.id, e]));
 export const editionById = (id: string): Edition | null => ED_BY_ID.get(id) ?? null;
 /** Edizioni di una gara del sito, dallo slug (con o senza anno). */
@@ -56,14 +60,14 @@ export async function getEditionResults(editionId: string, opts: { sex?: "M" | "
 
 export type Athlete = { cid: string; slug: string; name: string; country: string | null; sex: string | null; races: number; finishes: number; first_year: number | null; last_year: number | null; best_full: number | null; best_half: number | null };
 export type AthResult = {
-  edition_id: string; race_key: string; race_slug: string | null; race_name: string; cat: "full" | "half"; year: number; race_date: string | null;
+  edition_id: string; source_row?: number | null; race_key: string; race_slug: string | null; race_name: string; cat: "full" | "half"; year: number; race_date: string | null;
   bib: string | null; age_group: string | null; status: string | null;
   swim: number | null; t1: number | null; bike: number | null; t2: number | null; run: number | null; finish: number | null;
   rank_overall: number | null; rank_sex: number | null; rank_ag: number | null;
 };
 export type Hit = { slug: string; name: string; country: string | null; sex: string | null; races: number; finishes: number; best_full: number | null; best_half: number | null; last_year: number | null };
 
-const R_COLS = "edition_id,race_key,race_slug,race_name,cat,year,race_date,bib,age_group,status,swim,t1,bike,t2,run,finish,rank_overall,rank_sex,rank_ag";
+const R_COLS = "edition_id,source_row,race_key,race_slug,race_name,cat,year,race_date,bib,age_group,status,swim,t1,bike,t2,run,finish,rank_overall,rank_sex,rank_ag";
 
 export async function getAthlete(slug: string): Promise<{ athlete: Athlete; results: AthResult[] } | null> {
   try {
