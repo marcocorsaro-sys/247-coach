@@ -29,6 +29,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     out.push({ url: `${base}${equivPath(l)}`, changeFrequency: "monthly", priority: 0.8 });
     for (const e of recentEditions(120, 60)) out.push({ url: `${base}${recapPath(l, e.id)}`, lastModified: new Date(`${e.date}T20:00:00Z`), changeFrequency: "monthly", priority: 0.7 });
     out.push({ url: `${base}${rankPath(l)}`, changeFrequency: "weekly", priority: 0.7 });
+    out.push({ url: `${base}/${l}/calendar`, changeFrequency: "weekly", priority: 0.8 });
+    out.push({ url: `${base}/${l}/map`, changeFrequency: "weekly", priority: 0.8 });
     for (const m of ["full", "half"] as const) for (const c of RANK_COUNTRIES) out.push({ url: `${base}${rankPath(l, { c, m }).replace(/&/g, "&amp;")}`, changeFrequency: "weekly", priority: 0.5 });
     for (const e of EDITIONS) out.push({ url: `${base}${editionPath(l, e.id)}`, changeFrequency: "monthly", priority: 0.6 });
   }

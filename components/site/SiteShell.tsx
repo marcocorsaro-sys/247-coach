@@ -73,6 +73,8 @@ export function SiteFooter({ t, lang = "en" }: { t: T; lang?: Lang }) {
         <div>
           <b>{f.tools}</b>
           <Link href={`/${lang}/calc`}>{f.calc}</Link>
+          <Link href={`/${lang}/calendar`}>{lang === "it" ? "Calendario e 247 Speed Index" : "Calendar and 247 Speed Index"}</Link>
+          <Link href={`/${lang}/map`}>{lang === "it" ? "Mappa delle gare" : "Race map"}</Link>
         </div>
         <div>
           <b>{f.company}</b>
