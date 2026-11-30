@@ -63,7 +63,7 @@ export default function RaceHistory({ slug, lang, t }: { slug: string; lang: Lan
             <tbody>
               {s.editions.map((e) => (
                 <tr key={e.date}>
-                  <td className="num">{eds.get(e.date) ? <Link href={editionPath(lang, eds.get(e.date) as string)}>{yl(e)}</Link> : yl(e)}{e.flags.length ? " *" : ""}</td>
+                  <td className="num">{eds.get(e.date) ? <Link href={editionPath(lang, eds.get(e.date) as string)}>{yl(e)}</Link> : yl(e)}{e.flags.length ? " *" : ""}{e.src === "cp" ? " †" : ""}</td>
                   <td className="num">{e.st == null ? "–" : n(e.st)}</td>
                   <td className="num">{n(e.fin)}</td>
                   <td className="num">{e.st && e.dnf != null ? `${Math.round((100 * e.dnf) / e.st)}%` : "–"}</td>
@@ -79,6 +79,7 @@ export default function RaceHistory({ slug, lang, t }: { slug: string; lang: Lan
           </table>
         </div>
         {flagged.length ? <p className="note">* {t("rs.flagNote", { years: flagged.map((e) => e.y).join(", ") })}</p> : null}
+        {s.editions.some((e) => e.src === "cp") ? <p className="note">† {lang === "it" ? `${s.editions.filter((e) => e.src === "cp").map((e) => e.y).join(", ")}: tempi ricavati dai passaggi cronometrati, perché la fonte non ha pubblicato i tempi riepilogativi. Chi non ha un passaggio valido al traguardo resta senza tempo.` : `${s.editions.filter((e) => e.src === "cp").map((e) => e.y).join(", ")}: times computed from the timing checkpoints, because the source did not publish summary times. Athletes without a valid finish checkpoint have no time.`}</p> : null}
 
         {hist && max ? (
           <>

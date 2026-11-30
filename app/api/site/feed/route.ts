@@ -71,8 +71,9 @@ export async function GET(req: Request) {
         const e = r.effective_times_seconds ?? {}, fin = r.status === "FIN";
         if (!fin && sec(e.finish) != null) nonFinWithFinish++;
         if (r.cid && !knownCid.has(r.cid)) unknownCid++;
-        // il tempo finale si registra solo per chi ha stato FIN: un passaggio al traguardo non trasforma un DNF in arrivato
-        const n: Row = { source_row: r.source_row_index, cid: r.cid && knownCid.has(r.cid) ? r.cid : null, race_key: tpl.race_key, race_slug: tpl.race_slug, race_name: tpl.race_name, cat: tpl.cat, year: tpl.year, race_date: tpl.race_date, bib: r.bib ?? null, age_group: r.age_group ?? null, status: r.status ?? null, swim: sec(e.swim), t1: sec(e.t1), bike: sec(e.bike), t2: sec(e.t2), run: sec(e.run), finish: fin ? sec(e.finish) : null, rank_overall: int(r.rank_overall), rank_sex: int(r.rank_sex), rank_ag: int(r.rank_age_group) };
+        // un tempo finale ricavato dai passaggi si registra solo per chi ha stato FIN: un passaggio al traguardo non trasforma un DNF in arrivato.
+        // I tempi finali dichiarati dalla fonte restano com'erano, qualunque sia lo stato.
+        const n: Row = { source_row: r.source_row_index, cid: r.cid && knownCid.has(r.cid) ? r.cid : null, race_key: tpl.race_key, race_slug: tpl.race_slug, race_name: tpl.race_name, cat: tpl.cat, year: tpl.year, race_date: tpl.race_date, bib: r.bib ?? null, age_group: r.age_group ?? null, status: r.status ?? null, swim: sec(e.swim), t1: sec(e.t1), bike: sec(e.bike), t2: sec(e.t2), run: sec(e.run), finish: fin || r.time_origin?.finish !== "checkpoint_derived" ? sec(e.finish) : null, rank_overall: int(r.rank_overall), rank_sex: int(r.rank_sex), rank_ag: int(r.rank_age_group) };
         if (fin && n.finish != null) { finTime++; if (r.time_origin?.finish === "checkpoint_derived") derived++; }
         seen.add(n.source_row);
         const o = byRow.get(n.source_row);

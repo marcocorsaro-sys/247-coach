@@ -20,6 +20,8 @@ export type EditionStats = {
   ag: Record<string, [number, number, number]>;
   hist?: { step: number; from: number; counts: number[] } | null;
   flags: string[];
+  /** "cp": tempi ricavati dai passaggi cronometrati (la fonte non pubblica il riepilogo) */
+  src?: string;
   diff: Partial<Record<Leg, number>>;
 };
 export type RaceStats = { cat: "full" | "half"; editions: EditionStats[]; diff: Partial<Record<Leg, number>>; n_cross: number };
