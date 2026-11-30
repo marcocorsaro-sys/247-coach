@@ -936,6 +936,14 @@ export async function weeklyReview(
       const r = await generateInitialPlanInner(admin, athleteId, opts.note);
       return r;
     }
+    // Settimana in corso senza tabella (una revisione saltata): non basta scrivere la prossima,
+    // si rifà il blocco a partire da questa settimana, così l'atleta non resta scoperto.
+    const { data: cur } = await admin.from("training_weeks").select("id").eq("athlete_id", athleteId).eq("status", "published").eq("week_start", toISODate(mondayOf(new Date()))).limit(1);
+    if (!cur?.length) {
+      const r = await generateInitialPlanInner(admin, athleteId, opts.note);
+      if (r.ok) await notifyPlanUpdated(athleteId, { reason: opts.note }).catch(() => null);
+      return r;
+    }
     const res = await weeklyReviewInner(admin, athleteId, opts.note);
     if (res.ok) await notifyPlanUpdated(athleteId, { reason: opts.note }).catch(() => null);
     return res;

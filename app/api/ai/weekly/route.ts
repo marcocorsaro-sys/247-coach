@@ -10,6 +10,13 @@ import { NextResponse } from "next/server";
 import { isAiCoachMode } from "@/lib/ai/mode";
 import { listAiAthletes, weeklyReview } from "@/lib/ai/plan";
 
+import { tgSend } from "@/lib/notify/athlete";
+import { opsAuthorized } from "@/lib/server/opsAuth";
+
+// Le sotto-richieste passano dal dominio pubblico: gli indirizzi *.vercel.app del deploy
+// sono protetti dall'accesso Vercel e risponderebbero con una pagina di login.
+const fanoutOrigin = (u: URL) => (u.hostname.endsWith(".vercel.app") ? process.env.SITE_ORIGIN ?? "https://247coachai.com" : u.origin);
+
 export const maxDuration = 300;
 
 export async function GET(req: Request) {
@@ -19,9 +26,10 @@ export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   const url = new URL(req.url);
   const auth = req.headers.get("authorization");
-  const authorized =
-    !!secret && (auth === `Bearer ${secret}` || url.searchParams.get("secret") === secret);
-  if (!authorized) {
+  const cronOk = !!secret && (auth === `Bearer ${secret}` || url.searchParams.get("secret") === secret);
+  // con il token ops si può rilanciare la revisione di UN atleta (mai il giro completo)
+  const opsOk = !cronOk && !!url.searchParams.get("athlete_id") && (await opsAuthorized(req));
+  if (!cronOk && !opsOk) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
@@ -48,7 +56,7 @@ export async function GET(req: Request) {
       athletes.map(async (id): Promise<[string, string]> => {
         try {
           const r = await fetch(
-            `${url.origin}/api/ai/weekly?secret=${secret}&athlete_id=${id}`,
+            `${fanoutOrigin(url)}/api/ai/weekly?secret=${secret}&athlete_id=${id}`,
             { cache: "no-store" },
           );
           const j = (await r.json()) as { results?: Record<string, string> };
@@ -59,5 +67,7 @@ export async function GET(req: Request) {
       }),
     ),
   );
+  const failed = Object.entries(results).filter(([, v]) => /^errore|^HTTP/.test(v));
+  if (failed.length && process.env.TELEGRAM_CHAT_ID) await tgSend(process.env.TELEGRAM_CHAT_ID, `24/7 Coach · weekly: ${failed.length} su ${athletes.length} non riusciti\n${failed.map(([k, v]) => `${k.slice(0, 8)}: ${v.slice(0, 120)}`).join("\n")}`).catch(() => null);
   return NextResponse.json({ athletes: athletes.length, results });
 }
