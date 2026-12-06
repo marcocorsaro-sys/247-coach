@@ -16,6 +16,11 @@ const nextConfig: NextConfig = {
   // sovrapposte, il database smette di rispondere (successo il 26 e il 29/11/2026). Meno lavoratori e
   // poche pagine per volta: la build dura di più ma non mette in ginocchio il sito.
   staticPageGenerationTimeout: 180,
+  // /favicon.ico: browser e crawler lo chiedono a questo indirizzo fisso; l'icona vera è quella
+  // generata da app/icon.tsx.
+  async redirects() {
+    return [{ source: "/favicon.ico", destination: "/icon", permanent: true }];
+  },
   experimental: {
     cpus: 2,
     staticGenerationMaxConcurrency: 3,
