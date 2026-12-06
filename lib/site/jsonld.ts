@@ -236,6 +236,8 @@ export function raceListLd(o: { url: string; name: string; id?: string; items: {
 /** Pagina indice (elenco gare, calendario, mappa) collegata a sito ed editore. */
 export function collectionLd(o: { url: string; name: string; description?: string; lang: Lang }) {
   return { "@context": "https://schema.org", "@type": "CollectionPage", "@id": `${SITE}${o.url}#page`, url: `${SITE}${o.url}`, name: o.name, description: o.description, inLanguage: o.lang, isPartOf: { "@id": WEBSITE_ID }, publisher: { "@id": ORG_ID } };
+}
+
 // ---------------------------------------------------------------- atleti, magazine, coach
 /** Elenco ordinato di atleti (classifica, podio): solo nome e indirizzo della scheda, come mostrati in pagina. */
 export function finishersLd(url: string, name: string, rows: { name: string; url: string; position?: number | null }[], event?: string) {
