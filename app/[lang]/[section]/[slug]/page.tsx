@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
-import { DATA_FACET_I18N, FACET_I18N, dataFacetPath, dataFacetsFor, facetPath, facetsFor } from "@/lib/site/facets";
+import { DATA_FACET_I18N, FACET_I18N, FACET_UI, dataFacetPath, dataFacetsFor, facetPath, facetsFor } from "@/lib/site/facets";
+import { brandTitle, countryIso, countryName, keyFactsFaq, raceKeyFacts, raceMetaDesc, raceMetaTitle, raceName, raceOgImage, racePlace, social } from "@/lib/site/raceSeo";
 import { SITE, breadcrumbLd, faqLd, orgLd, raceEventLd, offersLd } from "@/lib/site/jsonld";
 import { availableLangs, seoFor } from "@/lib/site/seoLangs";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { isAiCoachMode } from "@/lib/ai/mode";
-import { fmtDate, getRaceBundleBySeg, getRaceFacts, hasRichContent, listRaces, racePath, raceSeg, raceTitle, raceTitleSeo, weeksUntil } from "@/lib/site/races";
-import { isLang, LANGS, LOCALE, OG_LOCALE, RACES_SEG, racesPath, type Lang } from "@/lib/i18n/config";
+import { fmtDate, getRaceBundleBySeg, getRaceFacts, hasRichContent, listRaces, racePath, raceSeg, weeksUntil } from "@/lib/site/races";
+import { isLang, LANGS, LOCALE, RACES_SEG, racesPath, type Lang } from "@/lib/i18n/config";
 import { getDict, tr, type DictKey } from "@/lib/i18n";
 import { isAlpha, SiteFooter, SiteNav } from "@/components/site/SiteShell";
 import { BikeProfile } from "@/components/site/BikeProfile";
@@ -19,7 +20,7 @@ import { KONA } from "@/lib/site/kona";
 import GearSection from "@/components/site/GearSection";
 import RaceTools from "@/components/site/RaceTools";
 import { kitRace } from "@/lib/site/racekit";
-import { ArticlesList, MediaFull, MediaHighlights, PlacesSections, pickMedia, SourcesList } from "@/components/site/RaceContent";
+import { ArticlesList, MediaFull, MediaHighlights, PlacesSections, RaceFaq, RaceKeyFacts, pickMedia, SourcesList } from "@/components/site/RaceContent";
 
 export const revalidate = 3600;
 type Props = { params: Promise<{ lang: string; section: string; slug: string }> };
@@ -40,13 +41,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const b = await getRaceBundleBySeg(slug, lang);
   if (!b) return {};
   const r = b.race;
-  const y = r.race_date?.slice(0, 4) ?? "";
-  const t = tr(await getDict(lang));
+  const [dict, facts, avail] = await Promise.all([getDict(lang), getRaceFacts(r.id), availableLangs("event_race_translations", r.id)]);
+  const t = tr(dict);
+  const dfs = dataFacetsFor(facts as Record<string, unknown> | null, b.reviews.length, { slotTable: !!KONA[r.slug] });
+  const title = raceMetaTitle(r, lang, t, dfs, facts?.geo_label);
+  const description = raceMetaDesc(r, lang, t, facts?.geo_label);
   return {
-    title: `${raceTitleSeo(r)} ${y} · ${t("race.courseKicker")}, ${t("rev.kicker").toLowerCase()}, ${t("tips.kicker").toLowerCase()} · 24/7 Coach`,
-    description: r.intro ?? r.tagline ?? undefined,
-    ...seoFor(lang, await availableLangs("event_race_translations", r.id), (l) => racePath(r, l)),
-    openGraph: { title: `${raceTitle(r)} ${y}`, description: r.tagline ?? undefined, url: racePath(r, lang), type: "article", locale: OG_LOCALE[lang] },
+    title: brandTitle(title),
+    description,
+    ...seoFor(lang, avail, (l) => racePath(r, l)),
+    ...social({ title, description, url: racePath(r, lang), lang, type: "article", image: raceOgImage(r, lang) }),
   };
 }
 
@@ -68,28 +72,33 @@ export default async function RacePage({ params }: Props) {
   const rich = hasRichContent(r);
   const weeks = weeksUntil(r.race_date);
   const year = r.race_date?.slice(0, 4) ?? "";
-  const title = raceTitle(r);
+  const title = raceName(r);
   const fmtKm = (n: number | null) => (n == null ? "" : n.toLocaleString(loc, { maximumFractionDigits: 1 }));
   const bikeSegs = segments.filter((s) => s.leg === "bike");
   const alt = Object.fromEntries(LANGS.map((x) => [x, racePath(r, x)]));
   const facets = facetsFor(b);
   const facts = await getRaceFacts(r.id);
-  const dfs = dataFacetsFor(facts as Record<string, unknown> | null, b.reviews.length);
+  const dfs = dataFacetsFor(facts as Record<string, unknown> | null, b.reviews.length, { slotTable: !!KONA[r.slug] });
+  const place = racePlace(r, lang, facts?.geo_label);
+  const keyFacts = raceKeyFacts(r, lang, t, facts, dfs);
+  const faq = r.faq ?? [];
   const guides = [
     ...facets.map((f) => ({ name: FACET_I18N[lang][f].label, url: facetPath(racePath(r, lang), lang, f) })),
     ...dfs.map((f) => ({ name: DATA_FACET_I18N[lang][f].label, url: dataFacetPath(racePath(r, lang), lang, f) })),
   ];
   const jsonLd = [
     orgLd(),
-    raceEventLd(r, lang, { offers: offersLd(facts?.official, `${SITE}${racePath(r, lang)}`, facts?.official_at), geo: facts?.lat != null ? { lat: facts.lat, lon: facts.lon! } : null }),
-    faqLd(r.faq),
-    breadcrumbLd([{ name: t("nav.races"), url: racesPath(lang) }, { name: `${title} ${year}`.trim(), url: racePath(r, lang) }]),
+    raceEventLd(r, lang, { offers: offersLd(facts?.official, `${SITE}${racePath(r, lang)}`, facts?.official_at), geo: facts?.lat != null ? { lat: facts.lat, lon: facts.lon! } : null, locality: place.locality, countryCode: countryIso(r.country), countryName: countryName(r.country, lang), waterLabel: r.water_type ? t(`water.${r.water_type}` as DictKey) : null }),
+    // domande e risposte mostrate in pagina: fatti chiave + domande frequenti
+    faqLd([...keyFactsFaq(keyFacts), ...faq]),
+    breadcrumbLd([{ name: "24/7 Coach", url: `/${lang}` }, { name: t("nav.races"), url: racesPath(lang) }, { name: `${title} ${year}`.trim(), url: racePath(r, lang) }]),
     guides.length ? { "@context": "https://schema.org", "@type": "ItemList", "@id": `${SITE}${racePath(r, lang)}#guides`, name: `${title} – guides`, itemListElement: guides.map((g, i) => ({ "@type": "ListItem", position: i + 1, name: g.name, url: `${SITE}${g.url}` })) } : null,
   ].filter(Boolean);
 
   const pm = pickMedia(media);
   const hasPlace = (kinds: string[]) => places.some((p) => kinds.includes(p.kind));
   const toc: TocItem[] = ([
+    keyFacts.length ? { id: "in-sintesi", label: FACET_UI[lang].facts } : null,
     rich ? { id: "percorso", label: t("toc.course") } : null,
     media.length ? { id: "racconti", label: t("toc.best"), n: pm.hlVideos.length + pm.hlPhotos.length } : null,
     KONA[r.slug] ? { id: "kona", label: t("toc.kona") } : null,
@@ -97,6 +106,7 @@ export default async function RacePage({ params }: Props) {
     hasPlace(["arrival", "hotel", "spectator"]) ? { id: "viaggio", label: t("toc.travel") } : null,
     hasPlace(["training", "segment"]) ? { id: "allenarsi", label: t("toc.train") } : null,
     r.tips?.length || r.logistics?.length ? { id: "consigli", label: t("toc.tips") } : null,
+    faq.length ? { id: "faq", label: t("rev.faq"), n: faq.length } : null,
     articles.length ? { id: "articoli", label: t("toc.articles"), n: articles.length } : null,
     { id: "attrezzatura", label: t("toc.gear") },
     { id: "kit", label: t("toc.kit") },
@@ -111,8 +121,8 @@ export default async function RacePage({ params }: Props) {
       <main>
         <div className="ld-rhead">
           <div className="ld-wrap">
-            <div className="ld-crumbs mono"><Link href={racesPath(lang)}>{t("nav.races")}</Link><span>›</span><span>{r.country}</span><span>›</span><span>{title}</span></div>
-            <p className="mono">{r.distance === "full" ? t("race.full") : t("race.half")} · {fmtDate(r.race_date, { day: "numeric", month: "long", year: "numeric" }, loc)}{r.date_confirmed ? "" : ` ${t("race.tbc")}`} · {[r.city, r.region].filter(Boolean).join(", ")}</p>
+            <div className="ld-crumbs mono"><Link href={racesPath(lang)}>{t("nav.races")}</Link><span>›</span><span>{place.country}</span><span>›</span><span>{title}</span></div>
+            <p className="mono">{r.distance === "full" ? t("race.full") : t("race.half")} · {fmtDate(r.race_date, { day: "numeric", month: "long", year: "numeric" }, loc)}{r.date_confirmed ? "" : ` ${t("race.tbc")}`} · {place.label}</p>
             <h1 style={{ marginTop: 8 }}>{title} <em>{year}</em></h1>
             <p className="ld-lead" style={{ maxWidth: "62ch" }}>{r.intro ?? r.tagline}</p>
             {r.kpis?.length ? (
@@ -138,6 +148,8 @@ export default async function RacePage({ params }: Props) {
         </div>
 
         <RaceToc title={t("toc.h")} items={toc} />
+
+        <RaceKeyFacts id="in-sintesi" title={`${title} ${year}: ${FACET_UI[lang].facts}`.replace(/\s+/g, " ")} facts={keyFacts} />
 
         {rich ? (
           <section id="percorso" className="ld-sec">
@@ -216,7 +228,7 @@ export default async function RacePage({ params }: Props) {
         ) : null}
         <ServiceBridge race={r} lang={lang} t={t} kind="race" facts={facts} />
 
-        <MediaHighlights race={r} media={media} t={t} />
+        <MediaHighlights race={r} media={media} t={t} raceName={title} />
 
         {KONA[r.slug] ? <KonaTable data={KONA[r.slug]} t={dict} /> : null}
 
@@ -240,13 +252,6 @@ export default async function RacePage({ params }: Props) {
                 <p>{t("rev.yoursText")}</p>
                 <p className="src">{t("rev.yoursNote")}</p>
               </div>
-              {r.faq?.length ? (
-                <div className="ld-card ld-rv">
-                  <div className="who"><b>{t("rev.faq")}</b><span className="src">{t("rev.faqSrc")}</span></div>
-                  <p>{r.faq.map((f) => <span key={f.q}><b>{f.q}</b> {f.a}{" "}</span>)}</p>
-                  <p className="src">{t("rev.faqNote")}</p>
-                </div>
-              ) : null}
             </div>
           </div>
         </section>
@@ -263,6 +268,8 @@ export default async function RacePage({ params }: Props) {
           </section>
         ) : null}
 
+        <RaceFaq id="faq" title={`${title}: ${t("rev.faq")}`} note={t("rev.faqNote")} faq={faq} />
+
         <ArticlesList race={r} articles={articles} lang={lang} t={t} />
 
         <GearSection race={r} t={dict} />
@@ -272,7 +279,7 @@ export default async function RacePage({ params }: Props) {
           <RaceTools race={kitRace(r)} t={dict} />
         </div></section>
 
-        <MediaFull media={media} t={t} />
+        <MediaFull media={media} t={t} raceName={title} />
 
         <SourcesList race={r} sources={sources} t={t} />
         <section className="ld-sec"><div className="ld-wrap ld-calcteaser">

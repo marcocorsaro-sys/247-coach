@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isAiCoachMode } from "@/lib/ai/mode";
-import { isLang, LANGS, LOCALE, OG_LOCALE, type Lang } from "@/lib/i18n/config";
+import { isLang, LANGS, LOCALE, racesPath, type Lang } from "@/lib/i18n/config";
+import { breadcrumbLd, collectionLd, orgLd, raceListLd } from "@/lib/site/jsonld";
+import { brandTitle, social } from "@/lib/site/raceSeo";
 import { getDict, tr } from "@/lib/i18n";
 import { SiteFooter, SiteNav } from "@/components/site/SiteShell";
 import { SEASON, calendarPath, idxColor, mapPath, sFill, seasonLang, seasonRaces, type SeasonRace } from "@/lib/site/season";
@@ -24,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!isLang(l)) return {};
   const x = SEASON[seasonLang(l)], y = seasonYear(await seasonRaces(l));
   const title = sFill(x.calTitle, { y }), description = sFill(x.calLead, { y });
-  return { title: `${title} · 24/7 Coach`, description, robots: l === "it" || l === "en" ? undefined : { index: false, follow: true }, alternates: { canonical: calendarPath(l === "it" ? "it" : "en"), languages: { it: calendarPath("it"), en: calendarPath("en"), "x-default": calendarPath("en") } }, openGraph: { locale: OG_LOCALE[l], title, description } };
+  return { title: brandTitle(title), description, robots: l === "it" || l === "en" ? undefined : { index: false, follow: true }, alternates: { canonical: calendarPath(l === "it" ? "it" : "en"), languages: { it: calendarPath("it"), en: calendarPath("en"), "x-default": calendarPath("en") } }, ...social({ title, description, url: calendarPath(l === "it" ? "it" : "en"), lang: l }) };
 }
 
 type Dot = { r: SeasonRace; x: number; y: number; rad: number };
@@ -66,6 +68,14 @@ export default async function CalendarPage({ params }: Props) {
   const fmt = (v: number | null) => (v == null ? "–" : v.toLocaleString(LOCALE[lang], { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
   const ranked = (cat: "full" | "half") => races.filter((r) => r.cat === cat && r.idx != null).sort((a, b) => (b.idx as number) - (a.idx as number));
   const alt = Object.fromEntries(LANGS.map((k) => [k, calendarPath(k)]));
+  // Dati strutturati: la stagione in ordine di data (lo stesso elenco del grafico), più briciole di pane.
+  const calTitle = sFill(x.calTitle, { y: year });
+  const ld = [
+    orgLd(),
+    collectionLd({ url: calendarPath(lang), name: calTitle, description: sFill(x.calLead, { y: year }), lang }),
+    raceListLd({ url: calendarPath(lang), name: calTitle, items: races.slice().sort((a, b) => (a.date as string).localeCompare(b.date as string)).map((r) => ({ name: `${r.title} · ${dateStr(r.date as string)} ${year}`, url: r.href })) }),
+    breadcrumbLd([{ name: "24/7 Coach", url: `/${lang}` }, { name: t("nav.races"), url: racesPath(lang) }, { name: calTitle, url: calendarPath(lang) }]),
+  ].filter(Boolean);
   const placed: { x: number; y: number }[] = [];
   const dots = (p: Panel) => p.dots.map((d) => {
     let dir = lab.get(d.r.slug);
@@ -90,6 +100,7 @@ export default async function CalendarPage({ params }: Props) {
   </g>);
   return (
     <div className="ld">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
       <SiteNav lang={lang} t={t} altPaths={alt} />
       <main>
         <div className="ld-rhead ld-chead"><div className="ld-wrap">

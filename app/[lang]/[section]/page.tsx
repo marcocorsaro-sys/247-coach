@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { isAiCoachMode } from "@/lib/ai/mode";
-import { isLang, LANGS, OG_LOCALE, RACES_SEG, racesPath, type Lang } from "@/lib/i18n/config";
+import { isLang, LANGS, RACES_SEG, racesPath, type Lang } from "@/lib/i18n/config";
 import { getDict, tr } from "@/lib/i18n";
-import { listRaces, racePath, raceTitle } from "@/lib/site/races";
-import { SITE, breadcrumbLd, orgLd } from "@/lib/site/jsonld";
+import { listRaces, racePath } from "@/lib/site/races";
+import { SITE, breadcrumbLd, collectionLd, orgLd } from "@/lib/site/jsonld";
+import { SEO_TXT, allLangAlternates, brandTitle, raceName, seasonYearOf, slimRace, social } from "@/lib/site/raceSeo";
+import { fillUi } from "@/lib/site/dataUi";
 import { SiteFooter, SiteNav } from "@/components/site/SiteShell";
 import RaceBrowser from "@/components/site/RaceBrowser";
 
@@ -24,13 +26,15 @@ function check(lang: string, section: string): Lang {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang: l, section } = await params;
   if (!isLang(l) || section !== RACES_SEG[l]) return {};
-  const t = tr(await getDict(l));
-  const year = String(new Date().getFullYear() + 1);
+  const races = await listRaces();
+  const year = seasonYearOf(races);
+  const title = fillUi(SEO_TXT[l].listTitle, { year });
+  const description = fillUi(SEO_TXT[l].listDesc, { year, n: races.length });
   return {
-    title: `${t("races.h1a")} ${t("races.h1b")} · ${t("races.kicker", { year })} · 24/7 Coach`,
-    description: t("races.lead"),
-    alternates: { canonical: racesPath(l), languages: Object.fromEntries(LANGS.map((x) => [x, racesPath(x)])) },
-    openGraph: { locale: OG_LOCALE[l] },
+    title: brandTitle(title),
+    description,
+    alternates: allLangAlternates(l, racesPath),
+    ...social({ title, description, url: racesPath(l), lang: l }),
   };
 }
 
@@ -41,12 +45,13 @@ export default async function RacesPage({ params }: Props) {
   const dict = await getDict(lang);
   const t = tr(dict);
   const races = await listRaces(lang);
-  const year = races[0]?.race_date?.slice(0, 4) ?? "";
+  const year = seasonYearOf(races);
   const alt = Object.fromEntries(LANGS.map((x) => [x, racesPath(x)]));
   const ld = [
     orgLd(),
-    { "@context": "https://schema.org", "@type": "ItemList", "@id": `${SITE}${racesPath(lang)}#races`, name: `${t("races.h1a")} ${t("races.h1b")}`, numberOfItems: races.length,
-      itemListElement: races.map((r, i) => ({ "@type": "ListItem", position: i + 1, url: `${SITE}${racePath(r, lang)}`, name: `${raceTitle(r)} ${r.race_date?.slice(0, 4) ?? ""}`.trim() })) },
+    collectionLd({ url: racesPath(lang), name: fillUi(SEO_TXT[lang].listTitle, { year }), description: fillUi(SEO_TXT[lang].listDesc, { year, n: races.length }), lang }),
+    { "@context": "https://schema.org", "@type": "ItemList", "@id": `${SITE}${racesPath(lang)}#races`, name: fillUi(SEO_TXT[lang].listTitle, { year }), numberOfItems: races.length,
+      itemListElement: races.map((r, i) => ({ "@type": "ListItem", position: i + 1, url: `${SITE}${racePath(r, lang)}`, name: `${raceName(r)} ${r.race_date?.slice(0, 4) ?? ""}`.trim() })) },
     breadcrumbLd([{ name: "24/7 Coach", url: `/${lang}` }, { name: t("nav.races"), url: racesPath(lang) }]),
   ];
   return (
@@ -63,7 +68,8 @@ export default async function RacesPage({ params }: Props) {
         </div>
         <section className="ld-sec" id="gare">
           <div className="ld-wrap">
-            {races.length ? <RaceBrowser races={races} lang={lang} dict={dict} /> : <div className="ld-empty"><b>{t("races.loading")}</b>{t("races.loadingText")}</div>}
+            <h2 style={{ marginBottom: 18 }}>{fillUi(SEO_TXT[lang].listTitle, { year })}</h2>
+            {races.length ? <RaceBrowser races={races.map(slimRace)} lang={lang} dict={dict} /> : <div className="ld-empty"><b>{t("races.loading")}</b>{t("races.loadingText")}</div>}
             <p className="note">{t("cal.note")}</p>
           </div>
         </section>

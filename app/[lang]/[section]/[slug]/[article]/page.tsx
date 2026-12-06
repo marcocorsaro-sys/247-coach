@@ -5,8 +5,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { isAiCoachMode } from "@/lib/ai/mode";
-import { getRaceBundleBySeg, getRaceFacts, racePath, raceSeg, raceTitle, raceTitleSeo, type RaceBundle, type RaceArticle } from "@/lib/site/races";
-import { isLang, LANGS, LOCALE, OG_LOCALE, RACES_SEG, racesPath, type Lang } from "@/lib/i18n/config";
+import { getRaceBundleBySeg, getRaceFacts, racePath, raceSeg, type Race, type RaceBundle, type RaceArticle } from "@/lib/site/races";
+import { isLang, LANGS, LOCALE, RACES_SEG, racesPath, type Lang } from "@/lib/i18n/config";
 import { getDict, tr, type DictKey } from "@/lib/i18n";
 import { mdToHtml } from "@/lib/site/md";
 import { availableLangs, seoFor } from "@/lib/site/seoLangs";
@@ -14,7 +14,11 @@ import { SiteFooter, SiteNav } from "@/components/site/SiteShell";
 import { RaceRelated, ServiceBridge, type BridgeKind } from "@/components/site/RaceLinks";
 import RaceHistory from "@/components/site/RaceHistory";
 import { BikeProfile } from "@/components/site/BikeProfile";
-import { PlacesSections } from "@/components/site/RaceContent";
+import { PlacesSections, RaceKeyFacts } from "@/components/site/RaceContent";
+import KonaTable from "@/components/site/KonaTable";
+import { KONA } from "@/lib/site/kona";
+import { brandTitle, countryIso, countryName, keyFactsFaq, raceKeyFacts, raceName, raceNameSeo, raceOgImage, racePlace, social, type KeyFact } from "@/lib/site/raceSeo";
+import type { T } from "@/lib/i18n";
 import { DATA_FACET_I18N, FACET_I18N, FACET_UI, TOPIC_FACET, dataFacetBySlug, dataFacetBySlugAnyLang, dataFacetPath, dataFacetsFor, facetBySlug, facetBySlugAnyLang, facetPath, facetsFor, fillData, fillFacet, type DataFacet, type Facet } from "@/lib/site/facets";
 import { DataFacetBody, type FactsRow } from "@/components/site/DataFacet";
 import { DATA_UI } from "@/lib/site/dataUi";
@@ -32,14 +36,28 @@ const FAQ_RX: Record<Facet, RegExp> = {
   travel: /hotel|dormire|aeroport|airport|arriv|parcheggi|parking|stay|unterkunft|flug|hébergement|alojamiento|alojamento|overnacht|boende|majoitus|nocleg/i,
 };
 
-function facetData(b: RaceBundle, lang: Lang, f: Facet) {
+/** SportsEvent della gara con luogo nella lingua della pagina, coordinate e prezzi ufficiali se presenti. */
+function eventLd(r: Race, lang: Lang, t: T, facts: FactsRow | null) {
+  return raceEventLd(r, lang, {
+    offers: offersLd(facts?.official, `${SITE}${racePath(r, lang)}`, facts?.official_at), geo: facts?.lat != null ? { lat: facts.lat, lon: facts.lon! } : null,
+    locality: racePlace(r, lang, facts?.geo_label).locality, countryCode: countryIso(r.country), countryName: countryName(r.country, lang), waterLabel: r.water_type ? t(`water.${r.water_type}` as DictKey) : null,
+  });
+}
+const crumbs = (lang: Lang, t: T, r: Race, last: { name: string; url: string }) => breadcrumbLd([
+  { name: "24/7 Coach", url: `/${lang}` }, { name: t("nav.races"), url: racesPath(lang) },
+  { name: `${raceName(r)} ${r.race_date?.slice(0, 4) ?? ""}`.trim(), url: racePath(r, lang) }, last,
+]);
+// Fatti chiave (domanda e risposta) pertinenti a ogni facet.
+const FACET_FACTS: Record<Facet, KeyFact["id"][]> = { swim: ["water", "start"], bike: ["weather"], run: ["weather"], raceday: ["when", "start", "cutoff", "weather"], travel: ["when"] };
+
+function facetData(b: RaceBundle, lang: Lang, f: Facet, geo?: string | null) {
   const r = b.race;
   const art: RaceArticle | undefined = b.articles.find((a) => TOPIC_FACET[a.topic] === f);
   const loc = LOCALE[lang];
   const num = (n: number | null | undefined) => (n == null ? "" : Number(n).toLocaleString(loc, { maximumFractionDigits: 1 }));
   const km = f === "swim" ? num(r.swim_km) : f === "bike" ? num(r.bike_km) : f === "run" ? num(r.run_km) : "";
   const dplus = r.bike_dplus_m != null ? r.bike_dplus_m.toLocaleString(loc) : "";
-  const race = raceTitleSeo(r);
+  const race = raceNameSeo(r, lang, geo);
   const txt = FACET_I18N[lang][f];
   const title = fillFacet(f === "bike" && !dplus ? txt.title.replace(/,? ?\{dplus\}[^,]*,/, ",") : txt.title, { race, km, dplus });
   const desc = fillFacet(txt.desc, { race, km, dplus });
@@ -49,7 +67,7 @@ function facetData(b: RaceBundle, lang: Lang, f: Facet) {
 function dataTitle(b: RaceBundle, lang: Lang, f: DataFacet, facts: FactsRow | null) {
   const r = b.race;
   const wc = r.distance === "half" ? "IRONMAN 70.3 World Championship" : "IRONMAN World Championship";
-  const v = { race: raceTitleSeo(r), year: facts?.results?.year ?? facts?.results_year ?? null, wc };
+  const v = { race: raceNameSeo(r, lang, facts?.geo_label), year: facts?.results?.year ?? facts?.results_year ?? null, wc };
   const txt = DATA_FACET_I18N[lang][f];
   return { title: fillData(txt.title, v), desc: fillData(txt.desc, v) };
 }
@@ -61,12 +79,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!b) return {};
   const f = facetBySlug(lang, article);
   if (f) {
-    const { art, title, desc } = facetData(b, lang, f);
+    const { art, title, desc } = facetData(b, lang, f, (await getRaceFacts(b.race.id))?.geo_label);
     const raceLangs = await availableLangs("event_race_translations", b.race.id);
     const artLangs = art ? await availableLangs("event_race_article_translations", art.id) : raceLangs;
     const avail = raceLangs.filter((l) => artLangs.includes(l));
     const path = (l: Lang) => facetPath(racePath(b.race, l), l, f);
-    return { title: `${title} · 24/7 Coach`, description: desc, ...seoFor(lang, avail, path), openGraph: { title, description: desc, url: path(lang), locale: OG_LOCALE[lang], type: "article" } };
+    return { title: brandTitle(title), description: desc, ...seoFor(lang, avail, path), ...social({ title, description: desc, url: path(lang), lang, type: "article", image: raceOgImage(b.race, lang) }) };
   }
   const df = dataFacetBySlug(lang, article);
   if (df) {
@@ -74,15 +92,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const { title, desc } = dataTitle(b, lang, df, facts);
     const avail = await availableLangs("event_race_translations", b.race.id);
     const path = (l: Lang) => dataFacetPath(racePath(b.race, l), l, df);
-    return { title: `${title} · 24/7 Coach`, description: desc, ...seoFor(lang, avail, path), openGraph: { title, description: desc, url: path(lang), locale: OG_LOCALE[lang], type: "article" } };
+    return { title: brandTitle(title), description: desc, ...seoFor(lang, avail, path), ...social({ title, description: desc, url: path(lang), lang, type: "article", image: raceOgImage(b.race, lang) }) };
   }
   const a = b.articles.find((x) => x.slug === article);
   if (!a) return {};
   const y = b.race.race_date?.slice(0, 4) ?? "";
+  const title = `${a.title} · ${raceName(b.race)} ${y}`.trim();
   return {
-    title: `${a.title} · ${raceTitle(b.race)} ${y} · 24/7 Coach`, description: a.dek ?? undefined,
+    title: brandTitle(title), description: a.dek ?? undefined,
     ...seoFor(lang, await availableLangs("event_race_article_translations", a.id), (l) => `${racePath(b.race, l)}/${a.slug}`),
-    openGraph: { locale: OG_LOCALE[lang], type: "article" },
+    ...social({ title, description: a.dek, url: `${racePath(b.race, lang)}/${a.slug}`, lang, type: "article", image: raceOgImage(b.race, lang) }),
   };
 }
 
@@ -95,7 +114,7 @@ export default async function SubPage({ params }: Props) {
   if (!b) notFound();
   const facets = facetsFor(b);
   const facts = await getRaceFacts(b.race.id);
-  const dfs = dataFacetsFor(facts as Record<string, unknown> | null, b.reviews.length);
+  const dfs = dataFacetsFor(facts as Record<string, unknown> | null, b.reviews.length, { slotTable: !!KONA[b.race.slug] });
 
   // 1) facet nella lingua giusta
   const f = facetBySlug(lang, article);
@@ -115,6 +134,9 @@ export default async function SubPage({ params }: Props) {
   if (dfx && dfs.includes(dfx)) permanentRedirect(dataFacetPath(racePath(b.race, lang), lang, dfx));
   // 3) vecchio URL di un articolo-guida → il suo facet
   const a = b.articles.find((x) => x.slug === article);
+  // 4) facet riconosciuto ma senza contenuto proprio per questa gara (es. recensioni con una sola
+  //    sintesi, slot senza numeri): niente pagina vuota né 404, si va alla scheda della gara.
+  if (!a && (fx || dfx)) permanentRedirect(racePath(b.race, lang));
   if (!a) notFound();
   const fa = TOPIC_FACET[a.topic];
   if (fa && facets.includes(fa)) permanentRedirect(facetPath(racePath(b.race, lang), lang, fa));
@@ -127,7 +149,7 @@ async function FacetPage({ b, lang, f, facets, dfs, facts }: { b: RaceBundle; la
   const ui = FACET_UI[lang];
   const r = b.race;
   const loc = LOCALE[lang];
-  const { art, title, desc, km, dplus } = facetData(b, lang, f);
+  const { art, title, desc, km, dplus } = facetData(b, lang, f, facts?.geo_label);
   const rp = racePath(r, lang);
   const url = facetPath(rp, lang, f);
   const year = r.race_date?.slice(0, 4) ?? "";
@@ -140,6 +162,7 @@ async function FacetPage({ b, lang, f, facets, dfs, facts }: { b: RaceBundle; la
   const wetsuitYes = wetsuitVotes.filter((x) => x.wetsuit).length;
   const alt = Object.fromEntries(LANGS.map((x) => [x, facetPath(racePath(r, x), x, f)]));
   const words = (art?.body_md ?? "").split(/\s+/).length + bullets.join(" ").split(/\s+/).length;
+  const keyFacts = raceKeyFacts(r, lang, t, facts, dfs).filter((x) => FACET_FACTS[f].includes(x.id));
 
   const kpis: { v: string; l: string }[] = [];
   if (f === "swim") {
@@ -153,25 +176,21 @@ async function FacetPage({ b, lang, f, facets, dfs, facts }: { b: RaceBundle; la
     if (km) kpis.push({ v: `${km} km`, l: t("leg.run") });
     if (r.run_flat != null) kpis.push({ v: r.run_flat ? t("card.flatRun") : t("card.hillyRun"), l: t("leg.run") });
   } else if (f === "raceday") {
-    if (r.race_date) kpis.push({ v: new Date(`${r.race_date}T12:00:00Z`).toLocaleDateString(loc, { day: "numeric", month: "long", year: "numeric" }), l: raceTitle(r) });
+    if (r.race_date) kpis.push({ v: new Date(`${r.race_date}T12:00:00Z`).toLocaleDateString(loc, { day: "numeric", month: "long", year: "numeric" }), l: raceName(r) });
     if (r.splits?.length) kpis.push({ v: r.splits[r.splits.length - 1].total, l: `${ui.goal} · ${r.splits[r.splits.length - 1].goal}` });
   } else {
-    kpis.push({ v: [r.city, r.country].filter(Boolean).join(", "), l: raceTitle(r) });
+    kpis.push({ v: [r.city, r.country].filter(Boolean).join(", "), l: raceName(r) });
     if (places.length) kpis.push({ v: String(places.length), l: ui.places });
   }
 
   const jsonLd = [
     orgLd(),
-    raceEventLd(r, lang, { offers: offersLd(facts?.official, `${SITE}${rp}`, facts?.official_at), geo: facts?.lat != null ? { lat: facts.lat, lon: facts.lon! } : null }),
-    breadcrumbLd([
-      { name: t("nav.races"), url: racesPath(lang) },
-      { name: `${raceTitle(r)} ${year}`.trim(), url: rp },
-      { name: FACET_I18N[lang][f].label, url },
-    ]),
+    eventLd(r, lang, t, facts),
+    crumbs(lang, t, r, { name: FACET_I18N[lang][f].label, url }),
     articleLd({ url, headline: title, description: desc, lang, modified: art?.updated_at ?? null, about: eventId(r, lang), section: FACET_I18N[lang][f].label, words }),
-    segmentsLd(url, `${raceTitle(r)} – ${FACET_I18N[lang][f].label}`, segs),
-    placesLd(url, `${raceTitle(r)} – ${FACET_I18N[lang][f].label}`, places),
-    faqLd(faq),
+    segmentsLd(url, `${raceName(r)} – ${FACET_I18N[lang][f].label}`, segs),
+    placesLd(url, `${raceName(r)} – ${FACET_I18N[lang][f].label}`, places),
+    faqLd([...keyFactsFaq(keyFacts), ...faq]),
   ].filter(Boolean);
 
   return (
@@ -181,7 +200,7 @@ async function FacetPage({ b, lang, f, facets, dfs, facts }: { b: RaceBundle; la
       <main>
         <div className="ld-rhead">
           <div className="ld-wrap">
-            <nav className="ld-crumbs mono" aria-label="breadcrumb"><Link href={racesPath(lang)}>{t("nav.races")}</Link><span>›</span><Link href={rp}>{raceTitle(r)}</Link><span>›</span><span>{FACET_I18N[lang][f].label}</span></nav>
+            <nav className="ld-crumbs mono" aria-label="breadcrumb"><Link href={racesPath(lang)}>{t("nav.races")}</Link><span>›</span><Link href={rp}>{raceName(r)}</Link><span>›</span><span>{FACET_I18N[lang][f].label}</span></nav>
             <h1 style={{ marginTop: 8, fontSize: "clamp(2rem,5vw,3.4rem)" }}>{title}</h1>
             <p className="ld-lead" style={{ maxWidth: "64ch" }}>{art?.dek ?? desc}</p>
             {kpis.length ? <div className="ld-kpis">{kpis.map((k) => <div className="ld-kpi" key={k.v + k.l}><b className="num">{k.v}</b><span>{k.l}</span></div>)}</div> : null}
@@ -216,6 +235,8 @@ async function FacetPage({ b, lang, f, facets, dfs, facts }: { b: RaceBundle; la
             </div>
           </section>
         ) : null}
+
+        <RaceKeyFacts title={`${raceName(r)} ${year}: ${f === "swim" || f === "bike" || f === "run" ? DATA_FACET_I18N[lang].weather.label : FACET_I18N[lang][f].label}`.replace(/\s+/g, " ")} facts={keyFacts} />
 
         {f === "raceday" && r.splits?.length ? (
           <section className="ld-sec">
@@ -269,7 +290,7 @@ async function FacetPage({ b, lang, f, facets, dfs, facts }: { b: RaceBundle; la
               {facets.filter((x) => x !== f).map((x) => (
                 <Link key={x} className="ld-card ld-art" href={facetPath(rp, lang, x)}>
                   <span className="lab">{FACET_I18N[lang][x].label}</span>
-                  <h3>{fillFacet(FACET_I18N[lang][x].title, { race: raceTitle(r), km: x === "swim" ? String(r.swim_km ?? "") : x === "bike" ? String(r.bike_km ?? "") : x === "run" ? String(r.run_km ?? "") : "", dplus: r.bike_dplus_m != null ? String(r.bike_dplus_m) : "" })}</h3>
+                  <h3>{fillFacet(FACET_I18N[lang][x].title, { race: raceName(r), km: x === "swim" ? String(r.swim_km ?? "") : x === "bike" ? String(r.bike_km ?? "") : x === "run" ? String(r.run_km ?? "") : "", dplus: r.bike_dplus_m != null ? String(r.bike_dplus_m) : "" })}</h3>
                 </Link>
               ))}
             </div>
@@ -290,8 +311,8 @@ async function ArticleView({ b, lang, a }: { b: RaceBundle; lang: Lang; a: RaceA
   const url = `${racePath(b.race, lang)}/${a.slug}`;
   const jsonLd = [
     orgLd(),
-    raceEventLd(b.race, lang),
-    breadcrumbLd([{ name: t("nav.races"), url: racesPath(lang) }, { name: raceTitle(b.race), url: racePath(b.race, lang) }, { name: a.title, url }]),
+    eventLd(b.race, lang, t, null),
+    crumbs(lang, t, b.race, { name: a.title, url }),
     articleLd({ url, headline: a.title, description: a.dek, lang, modified: a.updated_at, about: eventId(b.race, lang), words: a.body_md.split(/\s+/).length }),
   ];
   return (
@@ -301,7 +322,7 @@ async function ArticleView({ b, lang, a }: { b: RaceBundle; lang: Lang; a: RaceA
       <main>
         <div className="ld-rhead">
           <div className="ld-wrap">
-            <div className="ld-crumbs mono"><Link href={racesPath(lang)}>{t("nav.races")}</Link><span>›</span><Link href={racePath(b.race, lang)}>{raceTitle(b.race)}</Link><span>›</span><span>{t(`topic.${a.topic}` as DictKey)}</span></div>
+            <div className="ld-crumbs mono"><Link href={racesPath(lang)}>{t("nav.races")}</Link><span>›</span><Link href={racePath(b.race, lang)}>{raceName(b.race)}</Link><span>›</span><span>{t(`topic.${a.topic}` as DictKey)}</span></div>
             <p className="mono">{a.author_type === "ai" ? t("art.aiLong") : a.author_type === "athlete" ? t("art.athlete") : t("art.editorial")}{a.reading_min ? ` · ${t("art.min", { n: a.reading_min })}` : ""}{a.edition_year ? ` · ${t("rev.edition", { y: a.edition_year })}` : ""}</p>
             <h1 style={{ marginTop: 8, fontSize: "clamp(2rem,5vw,3.6rem)" }}>{a.title}</h1>
             {a.dek ? <p className="ld-lead">{a.dek}</p> : null}
@@ -331,7 +352,8 @@ async function ArticleView({ b, lang, a }: { b: RaceBundle; lang: Lang; a: RaceA
 
 
 async function DataPage({ b, lang, f, facets, dfs, facts }: { b: RaceBundle; lang: Lang; f: DataFacet; facets: Facet[]; dfs: DataFacet[]; facts: FactsRow }) {
-  const t = tr(await getDict(lang));
+  const dict = await getDict(lang);
+  const t = tr(dict);
   const ui = FACET_UI[lang];
   const du = DATA_UI[lang];
   const r = b.race;
@@ -347,11 +369,11 @@ async function DataPage({ b, lang, f, facets, dfs, facts }: { b: RaceBundle; lan
 
   const jsonLd = [
     orgLd(),
-    raceEventLd(r, lang, { offers: offersLd(facts.official, `${SITE}${rp}`, facts.official_at), geo: facts.lat != null ? { lat: facts.lat, lon: facts.lon! } : null }),
-    breadcrumbLd([{ name: t("nav.races"), url: racesPath(lang) }, { name: `${raceTitle(r)} ${year}`.trim(), url: rp }, { name: label, url }]),
+    eventLd(r, lang, t, facts),
+    crumbs(lang, t, r, { name: label, url }),
     articleLd({ url, headline: title, description: desc, lang, modified: (f === "results" ? facts.results_at : f === "weather" ? facts.climate_at : f === "bikeshops" ? facts.shops_at : facts.official_at) ?? null, about: ev, section: label }),
-    f === "results" && res ? resultsLd(url, `${raceTitle(r)} ${res.year} – ${du.agWinners}`, [...res.overall.M, ...res.overall.F, ...res.ag], ev) : null,
-    f === "bikeshops" ? shopsLd(url, `${raceTitle(r)} – ${label}`, facts.bike_shops ?? []) : null,
+    f === "results" && res ? resultsLd(url, `${raceName(r)} ${res.year} – ${du.agWinners}`, [...res.overall.M, ...res.overall.F, ...res.ag], ev) : null,
+    f === "bikeshops" ? shopsLd(url, `${raceName(r)} – ${label}`, facts.bike_shops ?? []) : null,
     f === "weather" && facts.climate && facts.lat != null ? climateDatasetLd({ url, name: title, description: desc, lat: facts.lat, lon: facts.lon!, place: facts.geo_label ?? [r.city, r.country].filter(Boolean).join(", "), firstYear: Math.min(...facts.climate.by_year.map((y) => y.year)), lastYear: Math.max(...facts.climate.by_year.map((y) => y.year)), lang }) : null,
     faqLd(faq),
   ].filter(Boolean);
@@ -363,7 +385,7 @@ async function DataPage({ b, lang, f, facets, dfs, facts }: { b: RaceBundle; lan
       <main>
         <div className="ld-rhead">
           <div className="ld-wrap">
-            <nav className="ld-crumbs mono" aria-label="breadcrumb"><Link href={racesPath(lang)}>{t("nav.races")}</Link><span>›</span><Link href={rp}>{raceTitle(r)}</Link><span>›</span><span>{label}</span></nav>
+            <nav className="ld-crumbs mono" aria-label="breadcrumb"><Link href={racesPath(lang)}>{t("nav.races")}</Link><span>›</span><Link href={rp}>{raceName(r)}</Link><span>›</span><span>{label}</span></nav>
             <h1 style={{ marginTop: 8, fontSize: "clamp(2rem,5vw,3.4rem)" }}>{title}</h1>
             <p className="ld-lead" style={{ maxWidth: "64ch" }}>{desc}</p>
             <nav className="ld-cta" aria-label={ui.other} style={{ flexWrap: "wrap" }}>
@@ -394,6 +416,7 @@ async function DataPage({ b, lang, f, facets, dfs, facts }: { b: RaceBundle; lan
           <DataFacetBody f={f} facts={facts} b={b} lang={lang} />
         )}
         {f === "results" ? <RaceHistory slug={r.slug} lang={lang} t={t} /> : null}
+        {f === "qualification" && KONA[r.slug] ? <KonaTable data={KONA[r.slug]} t={dict} /> : null}
 
         {faq.length ? (
           <section className="ld-sec">
@@ -418,7 +441,7 @@ async function DataPage({ b, lang, f, facets, dfs, facts }: { b: RaceBundle; lan
               {facets.map((x) => (
                 <Link key={x} className="ld-card ld-art" href={facetPath(rp, lang, x)}>
                   <span className="lab">{FACET_I18N[lang][x].label}</span>
-                  <h3>{facetData(b, lang, x).title}</h3>
+                  <h3>{facetData(b, lang, x, facts.geo_label).title}</h3>
                 </Link>
               ))}
             </div>

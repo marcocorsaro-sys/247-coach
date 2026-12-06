@@ -12,7 +12,7 @@ export default function YtLite({ id, title, thumb, big }: { id: string; title: s
       ) : (
         <button type="button" onClick={() => setOn(true)} aria-label={title}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={thumb || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" loading="lazy" referrerPolicy="no-referrer" />
+          <img src={thumb || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt={title} loading="lazy" referrerPolicy="no-referrer" />
           <span className="play" aria-hidden>▶</span>
         </button>
       )}

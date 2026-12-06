@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { orgLd, websiteLd } from "@/lib/site/jsonld";
 import { notFound } from "next/navigation";
 import { isAiCoachMode } from "@/lib/ai/mode";
-import { isLang, LANGS, OG_LOCALE, sitePath } from "@/lib/i18n/config";
+import { isLang, LANGS, sitePath } from "@/lib/i18n/config";
+import { SEO_TXT, allLangAlternates, social } from "@/lib/site/raceSeo";
 import { getDict, tr } from "@/lib/i18n";
 import { listRaces } from "@/lib/site/races";
 import Landing from "@/components/site/Landing";
@@ -18,12 +19,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang } = await params;
   if (!isLang(lang)) return {};
   const t = tr(await getDict(lang));
-  const year = String(new Date().getFullYear() + 1);
+  // Il titolo dice che cos'è il sito (guida gare + coach AI); lo slogan resta nell'H1 e nell'anteprima social.
+  const title = `24/7 Coach · ${SEO_TXT[lang].homeTitle}`;
   return {
-    title: `24/7 Coach · ${t("hero.h1a")} ${t("hero.h1b")}`,
+    title,
     description: t("hero.lead"),
-    alternates: { canonical: sitePath(lang), languages: Object.fromEntries(LANGS.map((l) => [l, sitePath(l)])) },
-    openGraph: { locale: OG_LOCALE[lang], title: `${t("hero.h1a")} ${t("hero.h1b")}`, description: t("hero.kicker", { year }) },
+    alternates: allLangAlternates(lang, (l) => sitePath(l)),
+    ...social({ title, description: `${t("hero.h1a")} ${t("hero.h1b")} ${t("hero.lead")}`, url: sitePath(lang), lang }),
   };
 }
 

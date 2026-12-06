@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isAiCoachMode } from "@/lib/ai/mode";
-import { isLang, LANGS, OG_LOCALE, type Lang } from "@/lib/i18n/config";
+import { isLang, LANGS, type Lang } from "@/lib/i18n/config";
+import { breadcrumbLd, orgLd, webAppLd } from "@/lib/site/jsonld";
+import { allLangAlternates, brandTitle, social } from "@/lib/site/raceSeo";
 import { getDict, tr } from "@/lib/i18n";
 import { listRaces, raceTitle } from "@/lib/site/races";
 import { isAlpha, SiteFooter, SiteNav } from "@/components/site/SiteShell";
@@ -17,11 +19,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang: l } = await params;
   if (!isLang(l)) return {};
   const t = tr(await getDict(l));
+  const title = `${t("calc.kicker")} Ironman & 70.3 · ${t("calc.h1a")} ${t("calc.h1b")}`;
   return {
-    title: `${t("calc.kicker")} · ${t("calc.h1a")} ${t("calc.h1b")} · 24/7 Coach`,
+    title: brandTitle(title),
     description: t("calc.lead"),
-    alternates: { canonical: calcPath(l), languages: Object.fromEntries(LANGS.map((x) => [x, calcPath(x)])) },
-    openGraph: { locale: OG_LOCALE[l] },
+    alternates: allLangAlternates(l, calcPath),
+    ...social({ title, description: t("calc.lead"), url: calcPath(l), lang: l }),
   };
 }
 
@@ -37,8 +40,14 @@ export default async function CalcPage({ params }: Props) {
     run_km: r.run_km, run_flat: r.run_flat, heat_idx: r.heat_idx, wind_idx: r.wind_idx, water_type: r.water_type,
   }));
   const alt = Object.fromEntries(LANGS.map((x) => [x, calcPath(x)]));
+  const ld = [
+    orgLd(),
+    webAppLd({ url: calcPath(lang), name: `${t("calc.kicker")} · 24/7 Coach`, description: t("calc.lead"), lang }),
+    breadcrumbLd([{ name: "24/7 Coach", url: `/${lang}` }, { name: t("calc.kicker"), url: calcPath(lang) }]),
+  ];
   return (
     <div className="ld">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
       <SiteNav lang={lang} t={t} active="calc" altPaths={alt} />
       <main>
         <div className="ld-rhead">

@@ -17,6 +17,8 @@ export function orgLd() {
     "@id": ORG_ID,
     name: "24/7 Coach",
     alternateName: ["247coachai", "247 Coach AI", "24/7 Coach AI"],
+    legalName: "77OS S.R.L.",
+    vatID: "IT11689230966",
     url: SITE,
     logo: { "@type": "ImageObject", url: `${SITE}/apple-icon` },
     sameAs: ["https://www.instagram.com/247coachai", "https://www.linkedin.com/company/247coach/"],
@@ -37,9 +39,16 @@ export function eventId(r: Race, lang: Lang) {
 }
 
 /** SportsEvent completo: tre frazioni come subEvent, luogo con indirizzo, organizzatore. */
-export function raceEventLd(r: Race, lang: Lang, extra?: { offers?: unknown[]; geo?: { lat: number; lon: number } | null }) {
+export function raceEventLd(r: Race, lang: Lang, extra?: { offers?: unknown[]; geo?: { lat: number; lon: number } | null; locality?: string | null; countryCode?: string | null; countryName?: string | null; waterLabel?: string | null }) {
   const year = r.race_date?.slice(0, 4) ?? "";
-  const title = `${raceTitle(r)} ${year}`.trim();
+  // "Ironman 70.3 Italy Emilia-Romagna 70.3" → una sola volta "70.3"
+  const base = raceTitle(r).replace(/(70\.3\s+){2,}/g, "70.3 ").replace(/(70\.3 .*?)\s+70\.3$/, "$1");
+  const title = `${base} ${year}`.trim();
+  // città e regione del catalogo sono in italiano: fuori dall'italiano usiamo la località geocodificata
+  const locality = lang === "it" ? r.city ?? extra?.locality ?? null : extra?.locality ?? null;
+  const region = lang === "it" ? r.region : null;
+  const countryLabel = extra?.countryName ?? r.country;
+  const desc = (r.intro ?? r.tagline ?? "").replace(/\s+/g, " ").trim();
   const leg = (name: string, km: number | null, extra?: string) =>
     km == null ? null : { "@type": "SportsEvent", name: `${title} – ${name} ${km} km${extra ? ` (${extra})` : ""}`, sport: name, startDate: r.race_date ?? undefined, location: { "@id": `${eventId(r, lang)}-place` } };
   const org = ORGANIZER[r.series];
@@ -50,7 +59,7 @@ export function raceEventLd(r: Race, lang: Lang, extra?: { offers?: unknown[]; g
     name: title,
     alternateName: r.official_name ?? undefined,
     sport: "Triathlon",
-    description: r.intro ?? r.tagline ?? undefined,
+    description: desc ? (desc.length > 500 ? `${desc.slice(0, 499).replace(/\s+\S*$/, "")}…` : desc) : undefined,
     url: `${SITE}${racePath(r, lang)}`,
     inLanguage: lang,
     startDate: r.race_date ?? undefined,
@@ -60,19 +69,19 @@ export function raceEventLd(r: Race, lang: Lang, extra?: { offers?: unknown[]; g
     location: {
       "@type": "Place",
       "@id": `${eventId(r, lang)}-place`,
-      name: [r.city, r.region, r.country].filter(Boolean).join(", "),
-      address: { "@type": "PostalAddress", addressLocality: r.city ?? undefined, addressRegion: r.region ?? undefined, addressCountry: r.country ?? undefined },
+      name: [locality, region, countryLabel].filter(Boolean).join(", "),
+      address: { "@type": "PostalAddress", addressLocality: locality ?? undefined, addressRegion: region ?? undefined, addressCountry: extra?.countryCode ?? r.country ?? undefined },
       geo: extra?.geo ? { "@type": "GeoCoordinates", latitude: extra.geo.lat, longitude: extra.geo.lon } : undefined,
     },
     offers: extra?.offers?.length ? extra.offers : undefined,
     organizer: org ? { "@type": "Organization", name: org.name, url: org.url } : undefined,
     subEvent: [
-      leg("Swim", r.swim_km, r.water_type ?? undefined),
+      leg("Swim", r.swim_km, extra?.waterLabel ?? undefined),
       leg("Bike", r.bike_km, r.bike_dplus_m != null ? `${r.bike_dplus_m} m D+` : undefined),
       leg("Run", r.run_km),
     ].filter(Boolean),
     image: `${SITE}/opengraph-image`,
-    keywords: [raceTitle(r), r.city, r.country, r.distance === "half" ? "70.3" : "full distance", "triathlon"].filter(Boolean).join(", "),
+    keywords: [base, locality, countryLabel, r.distance === "half" ? "70.3" : "full distance", "triathlon"].filter(Boolean).join(", "),
   };
 }
 
@@ -203,4 +212,28 @@ export function climateDatasetLd(o: { url: string; name: string; description: st
     spatialCoverage: { "@type": "Place", name: o.place, geo: { "@type": "GeoCoordinates", latitude: o.lat, longitude: o.lon } },
     variableMeasured: ["air temperature max", "air temperature min", "precipitation", "wind speed", "wind gusts", "relative humidity", "sea surface temperature"],
   };
+}
+
+// ---------------------------------------------------------------- strumenti e calendario
+/** Calcolatore gratuito: applicazione web, senza valutazioni inventate. */
+export function webAppLd(o: { url: string; name: string; description: string; lang: Lang }) {
+  return {
+    "@context": "https://schema.org", "@type": "WebApplication", "@id": `${SITE}${o.url}#app`, name: o.name, description: o.description, url: `${SITE}${o.url}`, inLanguage: o.lang,
+    applicationCategory: "SportsApplication", operatingSystem: "Any", browserRequirements: "Requires JavaScript",
+    offers: { "@type": "Offer", price: 0, priceCurrency: "EUR" }, publisher: { "@id": ORG_ID }, isPartOf: { "@id": WEBSITE_ID },
+  };
+}
+
+/** Elenco di gare (calendario, mappa): solo nome e URL della scheda, nell'ordine mostrato in pagina. */
+export function raceListLd(o: { url: string; name: string; id?: string; items: { name: string; url: string }[] }) {
+  if (!o.items.length) return null;
+  return {
+    "@context": "https://schema.org", "@type": "ItemList", "@id": `${SITE}${o.url}#${o.id ?? "races"}`, name: o.name, numberOfItems: o.items.length,
+    itemListElement: o.items.map((x, i) => ({ "@type": "ListItem", position: i + 1, name: x.name, url: x.url.startsWith("http") ? x.url : `${SITE}${x.url}` })),
+  };
+}
+
+/** Pagina indice (elenco gare, calendario, mappa) collegata a sito ed editore. */
+export function collectionLd(o: { url: string; name: string; description?: string; lang: Lang }) {
+  return { "@context": "https://schema.org", "@type": "CollectionPage", "@id": `${SITE}${o.url}#page`, url: `${SITE}${o.url}`, name: o.name, description: o.description, inLanguage: o.lang, isPartOf: { "@id": WEBSITE_ID }, publisher: { "@id": ORG_ID } };
 }

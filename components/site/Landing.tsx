@@ -9,6 +9,7 @@ import { RaceCard } from "./RaceCard";
 import { Thread } from "./CoachBits";
 import { LatestMagazine } from "./RaceLinks";
 import { hasRichContent, racePath, type Race } from "@/lib/site/races";
+import { slimRace } from "@/lib/site/raceSeo";
 import { LANGS, racesPath, type Lang } from "@/lib/i18n/config";
 import { getDict, tr } from "@/lib/i18n";
 import { PERSONA, PRICE_EUR, WEEK, coachLang, coachPath } from "@/lib/site/coach";
@@ -91,7 +92,7 @@ export default async function Landing({ races, lang }: { races: Race[]; lang: La
               <div><p className="mono">{t("adv.kicker")}</p><h2>{t("adv.h2a")} <em>{t("adv.h2b")}</em></h2></div>
               <p>{t("adv.intro")}</p>
             </div>
-            <RaceAdvisor races={upcoming} lang={lang} dict={dict} />
+            <RaceAdvisor races={upcoming.map(slimRace)} lang={lang} dict={dict} />
           </div>
         </section>
         <section className="ld-sec">
