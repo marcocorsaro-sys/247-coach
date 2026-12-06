@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Script from "next/script";
+import { headers } from "next/headers";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import ViewAsGlobal from "@/components/ViewAsGlobal";
@@ -17,15 +18,22 @@ export const metadata: Metadata = {
   verification: process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : undefined,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Lingua del documento: la dice l'indirizzo (/de/…, /en/…). Il layout radice non conosce [lang],
+  // quindi la legge dall'intestazione x-site-lang che il middleware mette sulle pagine del sito
+  // (solo il middleware: quella in arrivo dal client viene scartata). Così <html lang> è giusto già
+  // nell'HTML, anche per i crawler che non eseguono JavaScript. Fuori dal sito (app, login) resta "it".
+  // Nota: leggere le intestazioni rende la pagina dinamica, ma lo è già (ViewAsGlobal legge i cookie).
+  const siteLang = (await headers()).get("x-site-lang");
+  const htmlLang = siteLang && /^[a-z]{2}$/.test(siteLang) ? (siteLang === "no" ? "nb" : siteLang) : "it";
   return (
-    <html lang="it" suppressHydrationWarning>
+    <html lang={htmlLang} suppressHydrationWarning>
       <head>
-        {/* Lingua del documento dalla URL (/de/…, /en/…): il layout radice è statico e non conosce [lang]. */}
+        {/* Rete di sicurezza lato browser, se l'intestazione non arrivasse. */}
         <script dangerouslySetInnerHTML={{ __html: `(function(){var l=location.pathname.split("/")[1];if(/^(en|it|de|fr|es|pt|nl|da|sv|no|fi|pl)$/.test(l))document.documentElement.lang=l==="no"?"nb":l;})();` }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
