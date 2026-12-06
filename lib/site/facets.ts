@@ -149,7 +149,7 @@ export function facetsFor(b: { race: { legs: unknown; splits: unknown; logistics
   const hasArt = (topic: string) => b.articles.some((a) => a.topic === topic);
   return FACETS.filter((f) => {
     if (f === "swim" || f === "bike" || f === "run") return (legs[f]?.bullets?.length ?? 0) > 0 || hasArt(f);
-    if (f === "raceday") return hasArt("raceday") || Array.isArray(b.race.splits);
+    if (f === "raceday") return hasArt("raceday") || (Array.isArray(b.race.splits) && b.race.splits.length > 0);
     return hasArt("logistics") || b.places.length > 0 || (Array.isArray(b.race.logistics) && b.race.logistics.length > 0);
   });
 }
@@ -293,17 +293,27 @@ export function fillData(tpl: string, v: { race: string; year?: string | number 
   return tpl.replace(/\{race\}/g, v.race).replace(/\{year\}/g, v.year ? String(v.year) : "").replace(/\{wc\}/g, v.wc ?? "").replace(/\s+/g, " ").replace(/ :/g, " :").trim();
 }
 
-/** Facet dati disponibili per una gara, in base ai fatti raccolti. */
-export function dataFacetsFor(facts: Record<string, unknown> | null, reviewsCount: number): DataFacet[] {
-  const f = (facts ?? {}) as { results?: { ag?: unknown[] } | null; official?: { status?: string | null; price_tiers?: unknown[]; options?: unknown[]; register_url?: string | null; slots?: { total?: number | null } | null; cutoffs?: unknown[] } | null; climate?: unknown; bike_shops?: unknown[] | null };
+/** Recensioni minime perché la pagina "recensioni" non sia un doppione della sezione nella scheda. */
+export const MIN_REVIEWS_FACET = 3;
+
+/**
+ * Facet dati disponibili per una gara, in base ai fatti raccolti. Solo pagine con contenuto proprio:
+ * - recensioni: almeno MIN_REVIEWS_FACET recensioni pubblicate (una sola sintesi sta già nella scheda);
+ * - slot mondiali: solo con numeri veri (totale ufficiale, nota dai risultati o tabella slot calcolata,
+ *   opts.slotTable); la nota generica "la gara assegna slot" uguale per tutte non basta;
+ * - tempi massimi: almeno un cancello e, tra cancelli e orari di partenza, almeno 3 righe;
+ * - iscrizione: stato o link più almeno un contenuto (prezzi, opzioni, trasferimenti, data di apertura).
+ */
+export function dataFacetsFor(facts: Record<string, unknown> | null, reviewsCount: number, opts?: { slotTable?: boolean }): DataFacet[] {
+  const f = (facts ?? {}) as { results?: { ag?: unknown[]; slots_note?: string | null } | null; official?: { status?: string | null; opens_at?: string | null; price_tiers?: unknown[]; options?: unknown[]; register_url?: string | null; transfer_policy?: string | null; slots?: { total?: number | null } | null; cutoffs?: unknown[]; start_times?: unknown[] } | null; climate?: unknown; bike_shops?: unknown[] | null };
   const o = f.official;
   const out: DataFacet[] = [];
   if (f.results?.ag?.length) out.push("results");
-  if (o && (o.status || o.price_tiers?.length || o.options?.length || o.register_url)) out.push("registration");
+  if (o && (o.status || o.register_url) && (o.price_tiers?.length || o.options?.length || o.transfer_policy || o.opens_at)) out.push("registration");
   if (f.climate) out.push("weather");
   if ((f.bike_shops?.length ?? 0) >= 2) out.push("bikeshops");
-  if (reviewsCount > 0) out.push("reviews");
-  if (o?.slots?.total || (o?.slots as { notes?: string | null } | null)?.notes || (f.results as { slots_note?: string | null } | null)?.slots_note) out.push("qualification");
-  if (o?.cutoffs?.length) out.push("cutoffs");
+  if (reviewsCount >= MIN_REVIEWS_FACET) out.push("reviews");
+  if (o?.slots?.total || f.results?.slots_note || (facts && opts?.slotTable)) out.push("qualification");
+  if (o?.cutoffs?.length && o.cutoffs.length + (o.start_times?.length ?? 0) >= 3) out.push("cutoffs");
   return out;
 }
