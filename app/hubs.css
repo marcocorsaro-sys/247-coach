@@ -1,0 +1,46 @@
+/* Hub del catalogo gare, blocco "sfoglia" di footer ed elenco gare, selettore lingua con link veri,
+   collegamenti attorno a una gara. Stessi token di site.css. */
+.ld-hub-lead{max-width:76ch}
+.ld-hub-p{color:var(--text-2);max-width:86ch;margin-top:12px;line-height:1.55}
+.ld-kpi span a{color:inherit}
+.ld .ld-scroll .ld-hub-table{min-width:860px}
+.ld-hub-table td a{color:inherit;text-decoration:none}
+.ld-hub-table td a:hover{color:var(--lime)}
+.ld-hub-table td:nth-child(n+2) a:not(:has(b)){text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px}
+.ld-hub-table .nw{white-space:nowrap}
+.ld-hub-table small{color:var(--text-3)}
+.ld-hub-table td.hl{color:var(--lime);font-weight:700}
+.ld-hub-table th.hl{color:var(--text)}
+.ld-hub-groups{display:grid;gap:28px 32px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin-top:20px}
+.ld-hub-groups h3{font-size:1.05rem;letter-spacing:.06em;color:var(--text-2);margin-bottom:10px}
+.ld-hub-links{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.ld-hub-links li{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line)}
+.ld-hub-links a{color:var(--text);text-decoration:none}
+.ld-hub-links a:hover{color:var(--lime)}
+.ld-hub-links .num{color:var(--text-3);font-size:.85rem}
+/* blocco "sfoglia": righe di link compatte */
+.ld-browse{display:flex;flex-direction:column;gap:8px;margin:14px 0 6px;font-size:.9rem;line-height:1.7}
+.ld-browse p{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline}
+.ld-browse b{font-family:var(--fd);text-transform:uppercase;letter-spacing:.1em;color:var(--text-2);font-size:.82rem;margin-right:2px}
+.ld-browse a{color:var(--text-2);text-decoration:none;white-space:nowrap}
+.ld-browse a:hover{color:var(--text)}
+.ld-foot .ld-wrap.ld-fbrowse{display:block;padding-bottom:20px;margin-bottom:20px;border-bottom:1px solid var(--line)}
+.ld-fbrowse .ld-browse{margin:0}
+.ld-fbrowse .ld-browse a{color:var(--text-3)}
+.ld-fbrowse .ld-browse a:hover{color:var(--text)}
+/* selettore lingua: <details> con link veri alle altre lingue */
+.ld-langs{position:relative}
+.ld-langs summary{list-style:none;display:inline-flex;align-items:center;gap:6px;user-select:none}
+.ld-langs summary::-webkit-details-marker{display:none}
+.ld-langs summary::after{content:"";border:4px solid transparent;border-top-color:currentColor;margin-top:4px}
+.ld-langs ul{position:absolute;right:0;top:calc(100% + 6px);z-index:30;list-style:none;margin:0;padding:6px;min-width:190px;background:var(--bg-2);border:1px solid var(--line-2);border-radius:4px;display:grid;gap:1px;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+.ld-tabs .ld-langs ul a{display:block;padding:7px 10px;font-size:.88rem;letter-spacing:.06em;color:var(--text-2)}
+.ld-tabs .ld-langs ul a[aria-current]{color:var(--text);background:var(--s2)}
+/* collegamenti attorno a una gara */
+.ld-rel3{display:grid;gap:24px 32px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));margin-top:36px}
+.ld-rel3 h3{font-size:1.05rem;letter-spacing:.06em;color:var(--text-2);margin-bottom:8px}
+.ld-rel3 ul{list-style:none;margin:0;padding:0}
+.ld-rel3 li{padding:7px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:1px}
+.ld-rel3 li a{color:var(--text);text-decoration:none;font-weight:600}
+.ld-rel3 li a:hover{color:var(--lime)}
+.ld-rel3 li span{color:var(--text-3);font-size:.82rem}

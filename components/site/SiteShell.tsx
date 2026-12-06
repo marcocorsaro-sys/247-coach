@@ -10,6 +10,12 @@ import GeoLangHint from "./GeoLangHint";
 import { COACH_PAGES, FOOT, PAGE_NAME, coachLang, coachPath } from "@/lib/site/coach";
 import { ATH, athLang, athletesPath } from "@/lib/site/athletes";
 import SiteSearch, { type SearchTxt } from "./SiteSearch";
+import "@/app/hubs.css";
+import { HUB_LINK, hubLang, hubsPath } from "@/lib/site/hubGeo";
+import { footerHubs } from "@/lib/site/hubs";
+import { CAR, rankPath } from "@/lib/site/career";
+import { editionLabel } from "@/lib/site/athletes";
+import { magLang, recapPath, recentEditions } from "@/lib/site/magazineDesk";
 
 export const ALPHA_UNTIL = "2026-12-31";
 export function isAlpha(): boolean {
@@ -24,7 +30,11 @@ export function searchTxt(lang: Lang): SearchTxt {
 
 export function SiteNav({ lang, t, active, altPaths }: { lang: Lang; t: T; active?: "gare" | "advisor" | "calc" | "magazine" | "coach" | "how"; altPaths?: Partial<Record<Lang, string>> }) {
   const alpha = isAlpha();
-  const hrefs = Object.fromEntries(LANGS.map((l) => [l, altPaths?.[l] ?? sitePath(l)]));
+  // La pagina equivalente in un'altra lingua esiste solo se l'indirizzo passato è davvero in quella
+  // lingua (le sezioni solo inglese/italiano passano /en/… anche per le altre): altrimenti il
+  // selettore porta alla home di quella lingua e il suggerimento "disponibile in…" non compare.
+  const same = (l: Lang) => { const p = altPaths?.[l]; return p && (p === `/${l}` || p.startsWith(`/${l}/`)) ? p : null; };
+  const hrefs = Object.fromEntries(LANGS.flatMap((l) => { const p = altPaths ? same(l) : sitePath(l); return p ? [[l, p]] : []; }));
   return (
     <>
     <GeoLangHint lang={lang} hrefs={hrefs} />
@@ -42,7 +52,7 @@ export function SiteNav({ lang, t, active, altPaths }: { lang: Lang; t: T; activ
           <SiteSearch lang={lang} txt={searchTxt(lang)} athletesHref={athletesPath(lang)} />
           <AppLink login={t("nav.login")} app={lang === "it" ? "La mia app" : "My app"} />
           <Link href="/registrati" className="btn btn-primary btn-sm">{alpha ? t("nav.startFree") : t("nav.start")}</Link>
-          <LangSwitch lang={lang} langs={LANGS.map((l) => ({ code: l, name: LANG_NAME[l], href: altPaths?.[l] ?? sitePath(l) }))} />
+          <LangSwitch lang={lang} langs={LANGS.map((l) => ({ code: l, name: LANG_NAME[l], href: same(l) ?? sitePath(l) }))} />
         </nav>
         <p className="ld-disc">
           {alpha ? <span className="ld-alpha">{t("alpha.label")}</span> : null}
@@ -54,14 +64,38 @@ export function SiteNav({ lang, t, active, altPaths }: { lang: Lang; t: T; activ
   );
 }
 
+/** Blocco "sfoglia" del footer: link agli hub (paesi, mesi, distanze, classifiche) e agli ultimi risultati. */
+async function FooterBrowse({ lang }: { lang: Lang }) {
+  const l = hubLang(lang), x = HUB_LINK[l];
+  const hubs = await footerHubs(l).catch(() => []);
+  const recaps = recentEditions(75, 4);
+  if (!hubs.length && !recaps.length) return null;
+  const of = (k: string) => hubs.filter((h) => h.kind === k);
+  const countries = of("country").sort((a, b) => b.n - a.n).slice(0, 10);
+  const months = of("month");
+  const ranks = of("rank").filter((h) => h.rank === "fastest" || h.rank === "flattest" || h.rank === "hardest");
+  return (
+    <div className="ld-wrap ld-fbrowse">
+      <nav className="ld-browse" aria-label={x.browse} lang={l}>
+        {countries.length ? <p><b>{x.byCountry}</b>{countries.map((h) => <Link key={h.href} href={h.href}>{h.label}</Link>)}<Link href={hubsPath(l)}>{x.all} →</Link></p> : null}
+        {months.length ? <p><b>{x.byMonth}</b>{months.map((h) => <Link key={h.href} href={h.href} title={h.label}>{h.short}</Link>)}</p> : null}
+        {of("distance").length || ranks.length ? <p><b>{x.lists}</b>{[...of("distance"), ...ranks].map((h) => <Link key={h.href} href={h.href}>{h.label}</Link>)}</p> : null}
+        {recaps.length ? <p><b>{x.results}</b>{recaps.map((e) => <Link key={e.id} href={recapPath(magLang(lang), e.id)}>{editionLabel(e)}</Link>)}<Link href={rankPath(l)}>{CAR[l].rkLink}</Link></p> : null}
+      </nav>
+    </div>
+  );
+}
+
 export function SiteFooter({ t, lang = "en" }: { t: T; lang?: Lang }) {
   const l = coachLang(lang), f = FOOT[l];
   return (
     <footer className="ld-foot">
+      <FooterBrowse lang={lang} />
       <div className="ld-wrap ld-fcols">
         <div>
           <b>{f.races}</b>
           <Link href={racesPath(lang)}>{f.all}</Link>
+          <Link href={hubsPath(lang)}>{HUB_LINK[hubLang(lang)].all}</Link>
           <Link href={`${sitePath(lang)}#advisor`}>{f.find}</Link>
           <Link href={athletesPath(lang)}>{ATH[l].nav}</Link>
           <Link href={magPath(lang)}>{f.mag}</Link>

@@ -5,12 +5,31 @@ import Link from "next/link";
 import type { Lang } from "@/lib/i18n/config";
 import { LOCALE } from "@/lib/i18n/config";
 import type { DictKey, T } from "@/lib/i18n";
-import { listRaces, raceTitle, weeksUntil, type Race } from "@/lib/site/races";
+import { raceTitle, weeksUntil, type Race } from "@/lib/site/races";
 import { createPublicClient } from "@/lib/supabase/public";
 import { magPath, ml } from "@/lib/site/magazine-i18n";
 import { coachLang, coachPath, type CoachPage } from "@/lib/site/coach";
 import { isAlpha } from "./SiteShell";
 import { RaceCard } from "./RaceCard";
+import { HUB_LANGS, HUB_LINK, hubLang, hubsPath, type HubLang } from "@/lib/site/hubGeo";
+import { HUB_TXT, hubsOfRace, loadHubRaces, loadHubs, racesMemo, relatedFor, type HubRace } from "@/lib/site/hubs";
+import { ATH, athLang, editionPath, editionTag, editionsForRace } from "@/lib/site/athletes";
+
+// Titoli dei tre elenchi attorno a una gara, in tutte le lingue delle schede.
+const REL: Record<Lang, { near: string; month: string; course: string; results: string }> = {
+  en: { near: "Nearby races", month: "Same month", course: "Similar course", results: "Results by edition" },
+  it: { near: "Gare vicine", month: "Nello stesso mese", course: "Percorso simile", results: "Risultati per edizione" },
+  de: { near: "Rennen in der Nähe", month: "Im selben Monat", course: "Ähnliche Strecke", results: "Ergebnisse nach Jahr" },
+  fr: { near: "Courses à proximité", month: "Le même mois", course: "Parcours similaire", results: "Résultats par édition" },
+  es: { near: "Carreras cercanas", month: "En el mismo mes", course: "Recorrido similar", results: "Resultados por edición" },
+  pt: { near: "Provas próximas", month: "No mesmo mês", course: "Percurso semelhante", results: "Resultados por edição" },
+  nl: { near: "Wedstrijden in de buurt", month: "In dezelfde maand", course: "Vergelijkbaar parcours", results: "Uitslagen per editie" },
+  da: { near: "Løb i nærheden", month: "Samme måned", course: "Lignende rute", results: "Resultater pr. år" },
+  sv: { near: "Lopp i närheten", month: "Samma månad", course: "Liknande bana", results: "Resultat per år" },
+  no: { near: "Løp i nærheten", month: "Samme måned", course: "Lignende løype", results: "Resultater per år" },
+  fi: { near: "Kilpailut lähellä", month: "Samassa kuussa", course: "Samankaltainen reitti", results: "Tulokset vuosittain" },
+  pl: { near: "Zawody w pobliżu", month: "W tym samym miesiącu", course: "Podobna trasa", results: "Wyniki według edycji" },
+};
 
 export type BridgeKind = "race" | "bike" | "run" | "swim" | "raceday" | "weather" | "results" | "registration" | "cutoffs" | "qualification" | "generic";
 type Facts = { climate?: { tmax_avg?: number | null } | null; water?: { avg_c?: number | null } | null; results?: { median?: { M?: string | null } | null } | null } | null;
@@ -102,11 +121,38 @@ function MagCards({ rows, lang }: { rows: MagRow[]; lang: Lang }) {
   );
 }
 
-/** Gare simili + articoli del magazine su questa gara. */
+function RelList({ title, rows, lang, meta }: { title: string; rows: HubRace[]; lang: Lang; meta: (x: HubRace) => string }) {
+  if (!rows.length) return null;
+  return (
+    <div>
+      <h3>{title}</h3>
+      <ul>{rows.map((x) => <li key={x.r.id}><Link href={x.href}>{x.title}</Link><span>{meta(x)}</span></li>)}</ul>
+    </div>
+  );
+}
+
+/**
+ * Attorno a una gara: articoli del magazine, gare simili (stesso paese, date vicine), poi tre
+ * elenchi senza ripetizioni (vicine sulla mappa, stesso mese, percorso simile), i risultati
+ * edizione per edizione e gli elenchi del catalogo in cui la gara compare.
+ */
 export async function RaceRelated({ race, lang, t }: { race: Race; lang: Lang; t: T }) {
-  const [all, posts] = await Promise.all([listRaces(lang), magRows(lang, race.id, 4)]);
+  const [all, posts, hubRaces] = await Promise.all([racesMemo(lang), magRows(lang, race.id, 4), loadHubRaces(lang).catch(() => [] as HubRace[])]);
   const sim = similarRaces(race, all);
-  if (!sim.length && !posts.length) return null;
+  const rel = relatedFor(race.id, hubRaces, new Set(sim.map((x) => x.id)));
+  const hasHubs = (HUB_LANGS as string[]).includes(lang), hl = hubLang(lang) as HubLang;
+  const hubLinks = hasHubs ? hubsOfRace(race.id, (await loadHubs(hl).catch(() => ({ hubs: [] }))).hubs, hl) : [];
+  const eds = editionsForRace(race.slug).slice(0, 8);
+  const hasRel = rel.near.length + rel.month.length + rel.course.length > 0;
+  if (!sim.length && !posts.length && !hasRel && !eds.length && !hubLinks.length) return null;
+  const day = (d: string | null) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString(LOCALE[lang], { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "");
+  // il paese in catalogo è scritto in italiano o in inglese: qui va nella lingua della pagina
+  let names: Intl.DisplayNames | null = null;
+  try { names = new Intl.DisplayNames([LOCALE[lang]], { type: "region" }); } catch { /* resta il nome del catalogo */ }
+  const place = (x: HubRace) => (x.c ? names?.of(x.c.cc) ?? x.c.en.name : x.r.country ?? "");
+  const km = new Map(rel.near.map((y) => [y.x.r.id, y.km]));
+  const n = (v: number) => v.toLocaleString(LOCALE[lang], { maximumFractionDigits: 0 });
+  const x = REL[lang];
   return (
     <section className="ld-sec" id="correlate">
       <div className="ld-wrap">
@@ -119,8 +165,21 @@ export async function RaceRelated({ race, lang, t }: { race: Race; lang: Lang; t
         {sim.length ? (
           <>
             <h2>{t("rel.h")}</h2>
-            <div className="ld-cal" style={{ marginTop: 16 }}>{sim.map((x) => <RaceCard key={x.id} r={x} lang={lang} t={t} />)}</div>
+            <div className="ld-cal" style={{ marginTop: 16 }}>{sim.map((r) => <RaceCard key={r.id} r={r} lang={lang} t={t} />)}</div>
           </>
+        ) : null}
+        {hasRel ? (
+          <div className="ld-rel3">
+            <RelList title={x.near} rows={rel.near.map((y) => y.x)} lang={lang} meta={(r) => [`${n(Math.round((km.get(r.r.id) ?? 0) / 10) * 10)} km`, place(r), day(r.r.race_date)].filter(Boolean).join(" · ")} />
+            <RelList title={x.month} rows={rel.month} lang={lang} meta={(r) => [day(r.r.race_date), place(r)].filter(Boolean).join(" · ")} />
+            <RelList title={x.course} rows={rel.course} lang={lang} meta={(r) => [r.r.bike_dplus_m != null ? `${n(r.r.bike_dplus_m)} m D+` : null, r.idx != null ? `247 Speed Index ${r.idx.toLocaleString(LOCALE[lang], { minimumFractionDigits: 1, maximumFractionDigits: 1 })}` : null, place(r)].filter(Boolean).join(" · ")} />
+          </div>
+        ) : null}
+        {eds.length || hubLinks.length ? (
+          <nav className="ld-browse" style={{ marginTop: 28 }} aria-label={x.results}>
+            {eds.length ? <p><b>{x.results}</b>{eds.map((e) => <Link key={e.id} href={editionPath(lang, e.id)} hrefLang={athLang(lang)}>{shortTitle(race)} {e.y}{editionTag(e.id)}: {ATH[athLang(lang)].results.toLowerCase()}</Link>)}</p> : null}
+            {hubLinks.length ? <p><b>{HUB_TXT[hl].relHubs}</b>{hubLinks.map((h) => <Link key={h.href} href={h.href}>{h.label}</Link>)}<Link href={hubsPath(hl)}>{HUB_LINK[hl].all} →</Link></p> : null}
+          </nav>
         ) : null}
       </div>
     </section>

@@ -6,6 +6,7 @@ import { RaceCard } from "./RaceCard";
 import type { Race } from "@/lib/site/races";
 import { LOCALE, type Lang } from "@/lib/i18n/config";
 import { fmt, type Dict } from "@/lib/i18n/dict";
+import { HUB_LINK, HUB_LANGS, geoLinks, hubLang, hubsPath, type HubLang } from "@/lib/site/hubGeo";
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -35,6 +36,10 @@ export default function RaceBrowser({ races, lang, dict }: { races: Race[]; lang
     });
   }, [races, q, dist, country, month]);
   const active = q || dist !== "all" || country || month;
+  // Link veri agli elenchi per paese, mese e distanza: i filtri qui sopra lavorano nel browser
+  // e non lasciano indirizzi da seguire. Solo nelle lingue in cui gli hub esistono.
+  const browse = useMemo(() => ((HUB_LANGS as string[]).includes(lang) ? geoLinks(races, lang) : null), [races, lang]);
+  const hx = HUB_LINK[hubLang(lang) as HubLang];
 
   return (
     <>
@@ -63,6 +68,13 @@ export default function RaceBrowser({ races, lang, dict }: { races: Race[]; lang
       ) : (
         <div className="ld-empty"><b>{t("races.noResult")}</b></div>
       )}
+      {browse && (browse.countries.length || browse.months.length) ? (
+        <nav className="ld-browse" aria-label={hx.browse} style={{ marginTop: 28 }}>
+          {browse.countries.length ? <p><b>{hx.byCountry}</b>{browse.countries.map((c) => <a key={c.href} href={c.href}>{c.label}</a>)}</p> : null}
+          {browse.months.length ? <p><b>{hx.byMonth}</b>{browse.months.map((c) => <a key={c.href} href={c.href}>{c.label}</a>)}</p> : null}
+          <p><b>{hx.byDist}</b>{browse.dists.map((c) => <a key={c.href} href={c.href}>{c.label}</a>)}<a href={hubsPath(lang)}>{hx.allLong} →</a></p>
+        </nav>
+      ) : null}
     </>
   );
 }
