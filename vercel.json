@@ -60,6 +60,10 @@
     {
       "path": "/api/ai/guard?sunday=1",
       "schedule": "30 19 * * 0"
+    },
+    {
+      "path": "/api/site/indexnow?hours=26",
+      "schedule": "50 3 * * *"
     }
   ]
 }
