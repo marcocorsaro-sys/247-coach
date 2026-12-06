@@ -2,8 +2,6 @@
 import type { Metadata } from "next";
 import { HubPage, hubMetadata } from "@/components/site/HubPages";
 
-export const revalidate = 3600;
-export function generateStaticParams() { return []; }
 type Props = { params: Promise<{ lang: string; hub: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> { const p = await params; return hubMetadata(p.lang, p.hub); }
 export default async function Page({ params }: Props) {

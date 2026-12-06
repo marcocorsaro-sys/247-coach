@@ -24,7 +24,8 @@ function is247(): boolean {
 //  - ROOT_ROUTES: le cartelle sotto app/ e public/ raggiungibili dalla radice (senza punto nel
 //    nome: i file come /robots.txt o /icona.png non passano da questo controllo).
 // ---------------------------------------------------------------------------
-const SITE_SECTIONS = new Set<string>(["athletes", "atleti", "calc", "calendar", "coach", "magazine", "map", ...Object.values(RACES_SEG)]);
+// Gli ultimi cinque sono gli hub del catalogo (HUB_SEG in lib/site/hubGeo.ts).
+const SITE_SECTIONS = new Set<string>(["athletes", "atleti", "calc", "calendar", "coach", "magazine", "map", ...Object.values(RACES_SEG), "ironman-races", "gare-ironman", "ironman-rennen", "courses-ironman", "carreras-ironman"]);
 const ROOT_ROUTES = new Set<string>([
   "admin", "api", "athletes-sitemap", "atleta", "auth", "benvenuto", "coach", "diventa-coach", "gare", "ig-media", "invito", "li-media",
   "login", "no-access", "onboarding", "privacy", "pro", "registrati", "terms", "workout", "sitemaps",

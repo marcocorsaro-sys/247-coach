@@ -6,7 +6,7 @@
 //   /sitemaps/facets-{lang}.xml  pagine sotto la gara: percorsi, giorno gara, viaggio, dati, articoli
 //   /sitemaps/magazine.xml       magazine: indice, articoli e recap del dopo gara
 //   /sitemaps/results.xml        risultati per edizione, classifiche per paese, convertitore
-//   /athletes-sitemap/{n}        pagine atleta che superano la regola di qualità (5.000 per file)
+//   /athletes-sitemap/{n}        pagine atleta che superano la regola di qualità (un file per lettera)
 // Ogni voce porta hreflang (solo lingue davvero tradotte + x-default, come in seoLangs.ts)
 // e un lastmod preso da una data vera (riga del database o data della gara): mai "adesso".
 // ============================================================================
@@ -17,7 +17,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { listRaces, racePath, type Race } from "@/lib/site/races";
 import { translationDatesMap, xDefaultLang } from "@/lib/site/seoLangs";
 import { COACH_PAGES, coachPath } from "@/lib/site/coach";
-import { EDITIONS, athletesPath, editionPath } from "@/lib/site/athletes";
+import { ATH_INDEX_OR, EDITIONS, athletesPath, editionPath, isIndexableAthlete, type AthIndexFields } from "@/lib/site/athletes";
+import { KONA } from "@/lib/site/kona";
+import { listHubPaths } from "@/lib/site/hubs";
+import { HUB_LANGS } from "@/lib/site/hubGeo";
 import { RANK_COUNTRIES, equivPath, rankPath } from "@/lib/site/career";
 import { recapPath, recentEditions } from "@/lib/site/magazineDesk";
 import { TOPIC_FACET, dataFacetPath, dataFacetsFor, facetPath, facetsFor, type DataFacet } from "@/lib/site/facets";
@@ -25,7 +28,6 @@ import { TOPIC_FACET, dataFacetPath, dataFacetsFor, facetPath, facetsFor, type D
 export const SITE_BASE = (process.env.NEXT_PUBLIC_APP_URL ?? "https://247coachai.com").replace(/\/$/, "");
 export const SITEMAPS_ON = IS_AI_APP;
 /** Atleti candidati per file nella sitemap degli atleti (due URL ciascuno: inglese e italiano). */
-export const ATHLETES_PER_FILE = 5000;
 
 export type Entry = {
   /** percorso sul sito, con eventuale query (non ancora codificato per XML) */
@@ -105,7 +107,7 @@ const langsOf = (m: DatesMap, id: string) => LANGS.filter((l) => hasTr(m, id, l)
 const racesMax = (races: RaceRow[]) => latest(...races.map((r) => r.updated_at));
 
 // ---------------------------------------------------------------- file della sitemap
-export const CHILD_NAMES: string[] = ["static", ...LANGS.map((l) => `races-${l}`), ...LANGS.map((l) => `facets-${l}`), "magazine", "results"];
+export const CHILD_NAMES: string[] = ["static", ...LANGS.map((l) => `races-${l}`), ...LANGS.map((l) => `facets-${l}`), "magazine", "results", "hubs"];
 
 export async function staticEntries(): Promise<Entry[]> {
   const races = (await listRaces()) as RaceRow[];
@@ -202,7 +204,7 @@ function facetEntriesFrom({ races, raceTr, artTr, factsBy, revCount, revLast, wi
         out.push({ path: facetPath(base(lang), lang, f), lastmod: a ? latest(a.updated_at, artTr.get(a.id)?.get(lang)) : raceDate, changefreq: "monthly", priority: f === "bike" || f === "run" || f === "swim" ? 0.8 : 0.7, alts: alts(avail, (l) => facetPath(base(l), l, f)) });
       }
       const fr = factsBy.get(r.id) ?? null;
-      for (const df of dataFacetsFor(fr, revCount.get(r.id) ?? 0)) {
+      for (const df of dataFacetsFor(fr, revCount.get(r.id) ?? 0, { slotTable: !!KONA[r.slug] })) {
         out.push({ path: dataFacetPath(base(lang), lang, df), lastmod: dataFacetDate(fr, df, revLast.get(r.id)), changefreq: df === "registration" || df === "results" ? "weekly" : "monthly", priority: df === "results" || df === "registration" || df === "weather" ? 0.8 : 0.6, alts: alts(raceLangs, (l) => dataFacetPath(base(l), l, df)) });
       }
     }
@@ -223,13 +225,19 @@ export async function facetEntries(lang: Lang): Promise<Entry[]> {
   return facetEntriesFrom(await loadFacets(), lang);
 }
 
+type MagRow = { id: string; slug: string; updated_at: string; kind?: string | null; race_id?: string | null; week_start?: string | null; published_at?: string | null };
 export async function magazineEntries(): Promise<Entry[]> {
   const sb = createPublicClient();
   const [magTr, posts] = await Promise.all([
     translationDatesMap("site_magazine_translations"),
-    allRows<{ id: string; slug: string; updated_at: string }>((a, b) => sb.from("site_magazine_posts").select("id,slug,updated_at").eq("published", true).order("id").range(a, b)),
+    allRows<MagRow>((a, b) => sb.from("site_magazine_posts").select("id,slug,updated_at,kind,race_id,week_start,published_at").eq("published", true).order("id").range(a, b)),
   ]);
-  const mag = posts ?? [];
+  // Anteprime settimanali della stessa gara: nei motori va solo l'ultima (come latestPreviewSlug in
+  // lib/site/magazine-read.ts: le precedenti sono noindex con canonical all'ultima).
+  const lastPreview = new Map<string, MagRow>();
+  const newer = (a: MagRow, b: MagRow) => (a.week_start ?? "") !== (b.week_start ?? "") ? (a.week_start ?? "") > (b.week_start ?? "") : (a.published_at ?? "") > (b.published_at ?? "");
+  for (const m of posts ?? []) if (m.kind === "preview" && m.race_id) { const cur = lastPreview.get(m.race_id); if (!cur || newer(m, cur)) lastPreview.set(m.race_id, m); }
+  const mag = (posts ?? []).filter((m) => !(m.kind === "preview" && m.race_id) || lastPreview.get(m.race_id)?.id === m.id);
   const recaps = recentEditions(120, 60);
   const newest = latest(...mag.map((m) => m.updated_at), recaps[0] ? `${recaps[0].date}T20:00:00Z` : undefined);
   const out: Entry[] = [];
@@ -260,11 +268,19 @@ export async function resultsEntries(): Promise<Entry[]> {
   return out;
 }
 
+/** Pagine hub del catalogo (paese, mese, distanza, classifiche): l'hreflang è dichiarato in pagina. */
+export async function hubEntries(): Promise<Entry[]> {
+  const out: Entry[] = [];
+  for (const l of HUB_LANGS) for (const p of await listHubPaths(l)) out.push({ path: p, changefreq: "weekly", priority: 0.7 });
+  return out;
+}
+
 /** Voci di un file della sitemap dal suo nome (senza .xml); null se il nome non esiste. */
 export async function childEntries(name: string): Promise<Entry[] | null> {
   if (name === "static") return staticEntries();
   if (name === "magazine") return magazineEntries();
   if (name === "results") return resultsEntries();
+  if (name === "hubs") return hubEntries();
   const m = /^(races|facets)-([a-z]{2})$/.exec(name);
   if (!m || !isLang(m[2])) return null;
   return m[1] === "races" ? raceEntries(m[2]) : facetEntries(m[2]);
@@ -279,6 +295,7 @@ export async function allEntries(): Promise<Entry[]> {
     ...LANGS.flatMap((l) => facetEntriesFrom(d, l)),
     ...(await magazineEntries()),
     ...(await resultsEntries()),
+    ...(await hubEntries()),
   ];
 }
 
@@ -287,48 +304,43 @@ export async function allEntries(): Promise<Entry[]> {
 // vuol dire chiedere a Google di scandire più di un milione di pagine quasi tutte sottili (una
 // gara, pochi numeri). In sitemap va solo chi ha una scheda con sostanza.
 //
-// REGOLA PROVVISORIA, DA UNIFICARE: il ramo seo/athletes-magazine esporta da lib/site/athletes.ts
-// la regola ufficiale di qualità (la stessa che decide index/noindex della scheda). Al merge,
-// athleteInSitemap e ATHLETE_SITEMAP_MIN_FINISHES vanno sostituiti con quella, così sitemap e
-// pagina dicono la stessa cosa. Qui manca la parte "nel primo 10% di categoria": richiede i
-// risultati (ath_results), non basta la riga dell'atleta.
-export const ATHLETE_SITEMAP_MIN_FINISHES = 3;
-type AthRow = { slug: string; name: string | null; finishes: number | null };
-/** Scheda atleta da proporre a Google: almeno 3 gare finite e un nome vero nell'indirizzo. */
-export function athleteInSitemap(a: AthRow): boolean {
-  if ((a.finishes ?? 0) < ATHLETE_SITEMAP_MIN_FINISHES) return false;
-  const slug = a.slug ?? "", name = (a.name ?? "").trim();
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return false;
-  // senza lettere o quasi (numeri di pettorale, sigle), anonimi e segnaposto
-  if ((slug.match(/[a-z]/g) ?? []).length < 4 || !slug.includes("-")) return false;
-  if (/(^|-)(anonym|anonymous|unknown|athlete|atleta|private|tbd|null|deleted|removed)(-|$)/.test(slug)) return false;
-  if (name.length < 4 || /^[\d\W_]+$/.test(name)) return false;
-  return true;
-}
+// La regola è quella di lib/site/athletes.ts (isIndexableAthlete), la stessa che decide
+// index/noindex della scheda: sitemap e pagina dicono la stessa cosa.
+type AthRow = AthIndexFields;
 
 /** Lettura delle righe atleta candidate: client di servizio (nessun limite di tempo), altrimenti pubblico. */
 function athDb() {
   try { return createAdminClient(); } catch { return createPublicClient(); }
 }
 
-/** Quanti file servono per gli atleti (candidati = almeno ATHLETE_SITEMAP_MIN_FINISHES gare finite). */
+// Un file per lettera iniziale dello slug (a–z: la regola di qualità chiede uno slug che cominci
+// con una lettera). Dentro la lettera si avanza "dopo l'ultimo slug letto" e non per posizione:
+// con oltre 100.000 righe la lettura per posizione (offset) supera il tempo massimo del database.
+const ATH_LETTERS = "abcdefghijklmnopqrstuvwxyz";
 export async function athleteSitemapPages(): Promise<number> {
-  let count: number | null = null;
-  try { count = (await athDb().from("ath_athletes").select("cid", { count: "exact", head: true }).gte("finishes", ATHLETE_SITEMAP_MIN_FINISHES)).count; } catch { count = null; }
-  if (count == null) {
-    try { count = (await createPublicClient().from("ath_athletes").select("cid", { count: "planned", head: true }).gte("finishes", ATHLETE_SITEMAP_MIN_FINISHES)).count ?? 0; } catch { count = 0; }
-  }
-  return Math.max(1, Math.ceil(count / ATHLETES_PER_FILE));
+  return ATH_LETTERS.length;
 }
 
-/** Slug degli atleti del file n (in ordine di slug, così i file restano stabili). null = lettura fallita;
- *  elenco vuoto = file oltre la fine. */
+/** Slug degli atleti del file n (una lettera, in ordine di slug: i file restano stabili).
+ *  null = lettura fallita; elenco vuoto = nessun atleta per quella lettera o file inesistente. */
 export async function athleteSitemapSlugs(n: number): Promise<string[] | null> {
+  const letter = ATH_LETTERS[n];
+  if (!letter) return [];
   const db = athDb();
   const CHUNK = 1000; // PostgREST: al massimo 1.000 righe per richiesta
-  const from = n * ATHLETES_PER_FILE;
-  const reads = await Promise.all(Array.from({ length: ATHLETES_PER_FILE / CHUNK }, (_, i) =>
-    db.from("ath_athletes").select("slug,name,finishes").gte("finishes", ATHLETE_SITEMAP_MIN_FINISHES).order("slug").range(from + i * CHUNK, from + (i + 1) * CHUNK - 1)));
-  if (reads.some((r) => r.error)) return null;
-  return reads.flatMap((r) => (r.data ?? []) as AthRow[]).filter(athleteInSitemap).map((a) => a.slug);
+  const end = ATH_LETTERS[n + 1] ?? null; // l'ultima lettera non ha limite superiore
+  const rows: AthRow[] = [];
+  let after: string | null = null;
+  for (let i = 0; i < 60; i++) {
+    let q = db.from("ath_athletes").select("slug,name,finishes,rank_full,rank_half").or(ATH_INDEX_OR).order("slug").limit(CHUNK);
+    if (end) q = q.lt("slug", end);
+    q = after ? q.gt("slug", after) : q.gte("slug", letter);
+    const { data, error } = await q;
+    if (error) return null;
+    const got = (data ?? []) as AthRow[];
+    rows.push(...got);
+    if (got.length < CHUNK) break;
+    after = got[got.length - 1].slug;
+  }
+  return rows.filter(isIndexableAthlete).map((a) => a.slug);
 }
