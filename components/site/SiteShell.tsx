@@ -80,7 +80,7 @@ async function FooterBrowse({ lang }: { lang: Lang }) {
         {countries.length ? <p><b>{x.byCountry}</b>{countries.map((h) => <Link key={h.href} href={h.href}>{h.label}</Link>)}<Link href={hubsPath(l)}>{x.all} →</Link></p> : null}
         {months.length ? <p><b>{x.byMonth}</b>{months.map((h) => <Link key={h.href} href={h.href} title={h.label}>{h.short}</Link>)}</p> : null}
         {of("distance").length || ranks.length ? <p><b>{x.lists}</b>{[...of("distance"), ...ranks].map((h) => <Link key={h.href} href={h.href}>{h.label}</Link>)}</p> : null}
-        {recaps.length ? <p><b>{x.results}</b>{recaps.map((e) => <Link key={e.id} href={recapPath(magLang(lang), e.id)}>{editionLabel(e)}</Link>)}<Link href={rankPath(l)}>{CAR[l].rkLink}</Link></p> : null}
+        {recaps.length ? <p><b>{x.results}</b>{recaps.map((e) => <Link key={e.id} href={recapPath(magLang(lang), e.id)}>{editionLabel(e)}</Link>)}<Link href={rankPath(lang)}>{CAR[athLang(lang)].rkLink}</Link></p> : null}
       </nav>
     </div>
   );

@@ -9,7 +9,7 @@ import { isLang, OG_LOCALE, racesPath, type Lang } from "@/lib/i18n/config";
 import { getDict, tr } from "@/lib/i18n";
 import { SITE, breadcrumbLd, orgLd } from "@/lib/site/jsonld";
 import { coachPath } from "@/lib/site/coach";
-import { calendarPath, mapPath } from "@/lib/site/season";
+import { calendarPath, mapPath, seasonLang } from "@/lib/site/season";
 import { HUB_LANGS, HUB_SEG, hubLang, hubsPath, type HubLang } from "@/lib/site/hubGeo";
 import {
   HUB_TXT, findHub, fmtC, fmtDayShort, fmtIdx, fmtKmh, fmtM, hubCopy, hubHref, hubLabel, hubSlug, hubYear, loadHubs, metricOf,
@@ -60,8 +60,8 @@ function Tools({ l }: { l: HubLang }) {
   return (
     <div className="ld-cta" style={{ marginTop: 22 }}>
       <Link className="btn btn-ghost" href={racesPath(l)}>{x.allRaces}</Link>
-      <Link className="btn btn-ghost" href={calendarPath(l)}>{x.cal}</Link>
-      <Link className="btn btn-ghost" href={mapPath(l)}>{x.map}</Link>
+      <Link className="btn btn-ghost" href={calendarPath(seasonLang(l))}>{x.cal}</Link>
+      <Link className="btn btn-ghost" href={mapPath(seasonLang(l))}>{x.map}</Link>
       <Link className="btn btn-ghost" href={`/${l}/calc`}>{x.calc}</Link>
     </div>
   );

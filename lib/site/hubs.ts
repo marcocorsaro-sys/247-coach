@@ -5,13 +5,14 @@
 // event_races, event_race_facts (meteo storico, mare, coordinate) e raceStats.
 // Un hub esiste solo se ha almeno HUB_MIN gare e non è la copia di un altro
 // (es. "Africa" con le sole gare del Sudafrica non viene creato).
-// Testi in inglese e italiano (lib/site/hubGeo): le altre lingue non hanno hub.
+// Testi in inglese, italiano, tedesco, francese e spagnolo (qui e in lib/site/hubsI18n): le altre lingue non hanno hub.
 // Per la sitemap: listHubPaths(lang).
 // ============================================================================
 import { createPublicClient } from "@/lib/supabase/public";
 import { LOCALE, type Lang } from "@/lib/i18n/config";
 import { listRaces, racePath, raceTitle, type Race, type Water } from "./races";
 import { raceStatsFor } from "./raceStats";
+import { DE, ES, FR } from "./hubsI18n";
 import {
   CONT, CONTS, COUNTRIES, DIST_SLUG, HUB_LANGS, HUB_MIN, MONTH, countryOf, hubLang, hubPath, hubsPath, inMonth, monthOf, monthSlug,
   type Cont, type Country, type HubLang,
@@ -126,10 +127,25 @@ const RANK_SLUG: Record<HubLang, Record<RankKey, string>> = {
     fastest: "{d}-piu-veloci", hardest: "{d}-piu-duri", flattest: "{d}-bici-piu-piatta", hilliest: "{d}-bici-con-piu-dislivello",
     hottest: "{d}-piu-caldi", coolest: "{d}-piu-freschi", warmwater: "{d}-acqua-piu-calda", coldwater: "{d}-acqua-piu-fredda", windiest: "{d}-piu-ventosi",
   },
+  de: {
+    fastest: "schnellste-{d}-strecken", hardest: "haerteste-{d}-strecken", flattest: "flachste-{d}-radstrecken", hilliest: "{d}-radstrecken-mit-den-meisten-hoehenmetern",
+    hottest: "heisseste-{d}-rennen", coolest: "kuehlste-{d}-rennen", warmwater: "{d}-waermstes-wasser", coldwater: "{d}-kaeltestes-wasser", windiest: "windigste-{d}-rennen",
+  },
+  fr: {
+    fastest: "parcours-{d}-les-plus-rapides", hardest: "parcours-{d}-les-plus-durs", flattest: "parcours-velo-{d}-les-plus-plats", hilliest: "parcours-velo-{d}-avec-le-plus-de-denivele",
+    hottest: "{d}-les-plus-chauds", coolest: "{d}-les-plus-frais", warmwater: "{d}-eau-la-plus-chaude", coldwater: "{d}-eau-la-plus-froide", windiest: "{d}-les-plus-ventes",
+  },
+  es: {
+    fastest: "{d}-mas-rapidos", hardest: "{d}-mas-duros", flattest: "{d}-ciclismo-mas-llano", hilliest: "{d}-ciclismo-con-mas-desnivel",
+    hottest: "{d}-mas-calurosos", coolest: "{d}-mas-frescos", warmwater: "{d}-agua-mas-caliente", coldwater: "{d}-agua-mas-fria", windiest: "{d}-mas-ventosos",
+  },
 };
 const SWIM_SLUG: Record<HubLang, Record<Water, string>> = {
   en: { mare: "sea-swim", lago: "lake-swim", fiume: "river-swim" },
   it: { mare: "nuoto-in-mare", lago: "nuoto-in-lago", fiume: "nuoto-in-fiume" },
+  de: { mare: "schwimmen-im-meer", lago: "schwimmen-im-see", fiume: "schwimmen-im-fluss" },
+  fr: { mare: "natation-en-mer", lago: "natation-en-lac", fiume: "natation-en-riviere" },
+  es: { mare: "natacion-en-mar", lago: "natacion-en-lago", fiume: "natacion-en-rio" },
 };
 export function hubSlug(h: Hub, l: HubLang): string {
   if (h.kind === "country") return (h.country as Country)[l].slug;
@@ -155,7 +171,6 @@ export const loadHubs = (lang: Lang): Promise<{ races: HubRace[]; hubs: Hub[] }>
 export const footerHubs = (lang: Lang): Promise<{ href: string; label: string; short: string; kind: HubKind; n: number; rank?: RankKey }[]> => hourly(`foot:${hubLang(lang)}`, async () => {
   const l = hubLang(lang);
   const hubs = buildHubs(enrich(await racesMemo(l), l));
-  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   return hubs.map((h) => ({ href: hubHref(h, l), label: hubLabel(h, l), short: h.kind === "month" ? cap(MONTH[l][(h.month as number) - 1]) : hubLabel(h, l), kind: h.kind, n: h.races.length, rank: h.rank }));
 }, (v) => v.length > 0);
 /** Indirizzi di tutte le pagine hub di una lingua (indice compreso): da aggiungere alla sitemap. */
@@ -190,9 +205,14 @@ export function hubYear(races: HubRace[]): string {
 }
 
 // ---------------------------------------------------------------- testi
-const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? "")).replace(/\s{2,}/g, " ").replace(/\s+([:,.])/g, "$1").trim();
+/** Riempie i segnaposto e ripulisce gli spazi lasciati da quelli vuoti (in francese lo spazio prima dei due punti resta). */
+const fill = (s: string, v: Record<string, string | number>) => {
+  const out = s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? "")).replace(/\s{2,}/g, " ").replace(/\s+([,.])/g, "$1").trim();
+  return / [:;]/.test(s) ? out : out.replace(/\s+:/g, ":");
+};
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 type RankTxt = { label: string; h1a: string; h1b: string; by: string; lead: string };
-type Txt = {
+export type Txt = {
   brand: string; kicker: string; home: string;
   idxTitle: string; idxH1a: string; idxH1b: string; idxLead: string; idxDesc: string;
   D: Record<Dist, string>; legs: Record<Dist, string>; bikeKm: Record<Dist, string>;
@@ -202,7 +222,7 @@ type Txt = {
   swimTitle: string; swimH1a: string; swimIn: Record<Water, string>; swimLabel: Record<Water, string>; swimLead: string;
   rank: Record<RankKey, RankTxt>; rankTitle: string; rankTitleEasy: string;
   splitFull: string; splitHalf: string; and: string;
-  next2: string; next1: string; past: string; pastAll: string;
+  next2: string; next1: string; past1: string; past: string; pastAll: string;
   speed: string; bike: string; bikeAmong: Record<Dist, string>; temp: string; swims: string; swimParts: Record<Water, string>;
   top: string; top2: string;
   col: { n: string; race: string; date: string; where: string; dist: string; swim: string; bike: string; run: string; idx: string; air: string; water: string; wind: string };
@@ -251,6 +271,7 @@ const EN: Txt = {
   },
   splitFull: "{n} over the full distance", splitHalf: "{n} IRONMAN 70.3", and: "and",
   next2: "Next up is {a} on {da}; the last one on the calendar is {b} on {db}.", next1: "The next one is {a} on {da}.",
+  past1: "One of them has already been raced this season: the next edition is added as soon as the organiser confirms the date.",
   past: "{p} of them have already been raced this season: the next edition is added as soon as the organiser confirms the date.", pastAll: "All of them have already been raced this season: the next editions are added as soon as the organisers confirm the dates.",
   speed: "{among}, the fastest course on the 247 Speed Index (100 is the average course) is {a} at {va} and the slowest is {b} at {vb}.",
   bike: "{among}, the flattest bike course is {a} with {va} of climbing and the hilliest is {b} with {vb}.", bikeAmong: { full: "Over the full distance", half: "Among the 70.3 races" },
@@ -308,6 +329,7 @@ const IT: Txt = {
   },
   splitFull: "{n} sulla distanza full", splitHalf: "{n} IRONMAN 70.3", and: "e",
   next2: "La prossima è {a}, il {da}; l'ultima in calendario è {b}, il {db}.", next1: "La prossima è {a}, il {da}.",
+  past1: "Una si è già corsa in questa stagione: la prossima edizione entra in elenco appena l'organizzatore conferma la data.",
   past: "{p} si sono già corse in questa stagione: la prossima edizione entra in elenco appena l'organizzatore conferma la data.", pastAll: "Si sono già corse tutte in questa stagione: le prossime edizioni entrano in elenco appena gli organizzatori confermano le date.",
   speed: "{among}, il percorso più veloce per il 247 Speed Index (100 è il percorso medio) è {a} con {va}, il più lento {b} con {vb}.",
   bike: "{among}, il percorso bici più piatto è {a} con {va} di dislivello, quello con più salita è {b} con {vb}.", bikeAmong: { full: "Sulla distanza full", half: "Tra i 70.3" },
@@ -326,7 +348,7 @@ const IT: Txt = {
   inLabel: "Gare {in}", allRaces: "Tutte le gare in ordine di data", tools: "Strumenti", cal: "Calendario della stagione e 247 Speed Index", map: "Mappa mondiale delle gare", calc: "Calcolatore di performance",
   coachH: "Scelta la gara? Allenati per quel percorso", coachP: "24/7 Coach costruisce le tue settimane sulla gara che scegli: le sue salite, il suo caldo, la sua data.", coachCta: "Guarda come lavora il coach", browse: "Sfoglia", relHubs: "Questa gara negli elenchi",
 };
-export const HUB_TXT: Record<HubLang, Txt> = { en: EN, it: IT };
+export const HUB_TXT: Record<HubLang, Txt> = { en: EN, it: IT, de: DE, fr: FR, es: ES };
 
 export type HubCopy = { label: string; title: string; h1a: string; h1b: string; desc: string; intro: string[]; note: string | null };
 const countries = (races: HubRace[]) => new Set(races.map((x) => x.c?.cc ?? x.r.country).filter(Boolean)).size;
@@ -371,14 +393,14 @@ export function hubCopy(h: Hub, l: HubLang): HubCopy {
     title = h.rank === "fastest" ? fill(x.rankTitleEasy, v) : fill(x.rankTitle, { label: fill(k.label, v), n, by: k.by }); h1a = fill(k.h1a, v); h1b = fill(k.h1b, v);
     lead = fill(k.lead, v); note = x.rankNote[h.metric as Metric];
   }
-  const p1: string[] = [lead], p2: string[] = [];
+  const p1: string[] = [cap(lead)], p2: string[] = [];
   if (h.kind === "rank") {
     const m = h.metric as Metric, a = rs[0], b = rs[n - 1];
     p1.push(fill(n > 1 ? x.top : x.top2, { a: a.title, va: longMetric(metricOf(a, m) as number, m, l), b: b.title, vb: longMetric(metricOf(b, m) as number, m, l), n }));
   } else {
     if (up.length >= 2) p1.push(fill(x.next2, { a: up[0].title, da: fmtDay(up[0].r.race_date, l), b: up[up.length - 1].title, db: fmtDay(up[up.length - 1].r.race_date, l) }));
     else if (up.length === 1) p1.push(fill(x.next1, { a: up[0].title, da: fmtDay(up[0].r.race_date, l) }));
-    if (!up.length) p1.push(x.pastAll); else if (up.length < n) p1.push(fill(x.past, { p: n - up.length }));
+    if (!up.length) p1.push(x.pastAll); else if (up.length < n) p1.push(n - up.length === 1 ? x.past1 : fill(x.past, { p: n - up.length }));
   }
   const ext = (list: HubRace[], m: Metric): [HubRace, HubRace] | null => {
     const s = list.filter((r) => metricOf(r, m) != null).sort((a, b) => (metricOf(a, m) as number) - (metricOf(b, m) as number));
