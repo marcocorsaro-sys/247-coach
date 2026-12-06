@@ -204,3 +204,43 @@ export function climateDatasetLd(o: { url: string; name: string; description: st
     variableMeasured: ["air temperature max", "air temperature min", "precipitation", "wind speed", "wind gusts", "relative humidity", "sea surface temperature"],
   };
 }
+
+// ---------------------------------------------------------------- atleti, magazine, coach
+/** Elenco ordinato di atleti (classifica, podio): solo nome e indirizzo della scheda, come mostrati in pagina. */
+export function finishersLd(url: string, name: string, rows: { name: string; url: string; position?: number | null }[], event?: string) {
+  if (!rows.length) return null;
+  return {
+    "@context": "https://schema.org", "@type": "ItemList", "@id": `${SITE}${url}#top`, name, numberOfItems: rows.length, itemListOrder: "https://schema.org/ItemListOrderAscending",
+    ...(event ? { about: { "@id": event } } : {}),
+    itemListElement: rows.map((x, i) => ({ "@type": "ListItem", position: x.position ?? i + 1, name: x.name, url: x.url.startsWith("http") ? x.url : `${SITE}${x.url}` })),
+  };
+}
+
+/** Pezzo del magazine (anteprima, racconto di gara, speciale): NewsArticle con date, editore e immagine. */
+export function magArticleLd(o: { url: string; headline: string; description?: string | null; lang: Lang | string; published?: string | null; modified?: string | null; about?: string; section?: string; words?: number; type?: "NewsArticle" | "Article" }) {
+  const published = o.published ?? o.modified ?? undefined;
+  return {
+    "@context": "https://schema.org", "@type": o.type ?? "NewsArticle", "@id": `${SITE}${o.url}#article`,
+    mainEntityOfPage: { "@type": "WebPage", "@id": `${SITE}${o.url}` }, url: `${SITE}${o.url}`,
+    headline: o.headline.slice(0, 110), description: o.description ?? undefined, inLanguage: o.lang,
+    datePublished: published, dateModified: o.modified ?? published,
+    author: { "@type": "Organization", "@id": ORG_ID, name: "24/7 Coach", url: SITE },
+    publisher: { "@type": "Organization", "@id": ORG_ID, name: "24/7 Coach", logo: { "@type": "ImageObject", url: `${SITE}/apple-icon` } },
+    isPartOf: { "@id": WEBSITE_ID }, image: [`${SITE}/opengraph-image`],
+    ...(o.about ? { about: { "@id": o.about } } : {}), articleSection: o.section, wordCount: o.words,
+  };
+}
+
+/** Il servizio 24/7 Coach come applicazione, con i prezzi veri: gratis fino a `freeUntil`, poi `price` al mese. */
+export function coachAppLd(o: { url: string; name: string; description: string; lang: Lang | string; price: number; freeUntil: string; paidFrom: string; features?: string[] }) {
+  return {
+    "@context": "https://schema.org", "@type": "SoftwareApplication", "@id": `${SITE}/#app`, name: o.name, url: `${SITE}${o.url}`, description: o.description, inLanguage: o.lang,
+    applicationCategory: "SportsApplication", applicationSubCategory: "Triathlon training", operatingSystem: "Web",
+    publisher: { "@id": ORG_ID }, featureList: o.features?.length ? o.features : undefined,
+    offers: [
+      { "@type": "Offer", name: "Alpha", price: 0, priceCurrency: "EUR", priceValidUntil: o.freeUntil, availability: "https://schema.org/InStock", url: `${SITE}${o.url}` },
+      { "@type": "Offer", name: "Monthly", price: o.price, priceCurrency: "EUR", validFrom: o.paidFrom, url: `${SITE}${o.url}`,
+        priceSpecification: { "@type": "UnitPriceSpecification", price: o.price, priceCurrency: "EUR", billingDuration: "P1M", unitText: "month" } },
+    ],
+  };
+}

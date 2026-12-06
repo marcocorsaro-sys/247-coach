@@ -3,24 +3,25 @@
 import Splits from "@/components/site/Splits";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { isAiCoachMode } from "@/lib/ai/mode";
 import { isLang, LANGS, LOCALE, OG_LOCALE, racesPath, type Lang } from "@/lib/i18n/config";
 import { getDict, tr } from "@/lib/i18n";
-import { breadcrumbLd, orgLd } from "@/lib/site/jsonld";
+import { breadcrumbLd, finishersLd, orgLd } from "@/lib/site/jsonld";
 import { SiteFooter, SiteNav } from "@/components/site/SiteShell";
 import AthleteSearch from "@/components/site/AthleteSearch";
 import { coachPath } from "@/lib/site/coach";
 import { claimAthlete, removeAthlete } from "@/lib/site/athleteActions";
 import { athleteLd, CareerChart, careerSummary, FieldTable } from "@/components/site/AthleteCareer";
 import RaceEquivalent, { type EqRace } from "@/components/site/RaceEquivalent";
-import { CAR, CLAIM_SEG, EQUIV_SEG, RANK_COUNTRIES, RANK_SEG, careerRows, claimPath, edStats, equivPath, rankPath } from "@/lib/site/career";
+import { CAR, CLAIM_SEG, EQUIV_SEG, RANK_COUNTRIES, RANK_SEG, careerRows, claimPath, edStats, equivPath, isRankSeg, parseRank, rankPath } from "@/lib/site/career";
+import { recapEdition, recapPath } from "@/lib/site/magazineDesk";
 import { allRaceStats } from "@/lib/site/raceStats";
 import { SITE, ORG_ID } from "@/lib/site/jsonld";
 import {
   ATH, COMPARE_SEG, EDITIONS, REMOVE_SEG, RESULTS_SEG, athLang, athletePath, athleteRedirect, athletesPath, comparePath, getRanking, delta, editionById, editionLabel, editionPath, fill, flag, getAthlete, getEditionResults, hms, raceLabel, removePath,
   type AthLang, type AthResult, type Athlete, type Edition, type RankMetric,
-  hasSplits,
+  hasSplits, isIndexableAthlete, editionTag,
 } from "@/lib/site/athletes";
 
 const SEG: Record<AthLang, string> = { en: "athletes", it: "atleti" };
@@ -31,13 +32,23 @@ type LegKey = (typeof LEGS)[number];
 function gate(lang: string, seg: string, rest = ""): AthLang {
   if (!isAiCoachMode() || !isLang(lang)) notFound();
   const l = athLang(lang);
-  if (lang !== l || seg !== SEG[l]) redirect(`${athletesPath(l)}${rest}`);
+  if (lang !== l || seg !== SEG[l]) go(lang, `${athletesPath(l)}${rest}`);
   return l;
 }
+/** Redirect permanente (308) all'indirizzo giusto: segmento dell'altra lingua, vecchi indirizzi con parametri,
+ *  lingue senza queste pagine (vanno all'inglese; hreflang elenca solo en e it). */
+function go(lang: string, to: string): never {
+  void lang;
+  permanentRedirect(to);
+}
+/** Titolo con il marchio in coda solo se resta entro la lunghezza che i motori mostrano. */
+const brand = (title: string) => (title.length <= 52 ? `${title} · 24/7 Coach` : title);
+const OG_IMG = [{ url: "/opengraph-image", width: 1200, height: 630, alt: "24/7 Coach" }];
 const alt = (f: (l: Lang) => string) => Object.fromEntries(LANGS.map((x) => [x, f(x as Lang)]));
 const legName = (x: Record<string, string>, k: LegKey) => (k === "t1" ? "T1" : k === "t2" ? "T2" : x[k]);
 const statusTxt = (x: Record<string, string>, s: string | null) => (s === "DNF" ? x.dnf : s === "DNS" ? x.dns : s === "DQ" ? x.dq : "");
 const fmtDate = (d: string | null, l: AthLang) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString(LOCALE[l], { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "–");
+const fmtDateLong = (d: string, l: AthLang) => new Date(`${d}T12:00:00Z`).toLocaleDateString(LOCALE[l], { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const raceHref = (r: AthResult, l: AthLang) => (r.race_slug ? `${racesPath(l)}/${r.race_slug.replace(/-20\d\d$/, "")}` : null);
 
 async function shell(l: AthLang) {
@@ -48,7 +59,7 @@ async function shell(l: AthLang) {
 // ------------------------------------------------------------------ elenco e ricerca
 export async function hubMetadata(lang: string): Promise<Metadata> {
   const l = athLang(lang), x = ATH[l];
-  return { title: `${x.hubTitle} · 24/7 Coach`, description: x.hubLead, alternates: { canonical: athletesPath(l), languages: { en: athletesPath("en"), it: athletesPath("it"), "x-default": athletesPath("en") } }, openGraph: { locale: OG_LOCALE[l], title: x.hubTitle, description: x.hubLead } };
+  return { title: brand(x.hubTitle), description: x.hubLead, alternates: { canonical: athletesPath(l), languages: { en: athletesPath("en"), it: athletesPath("it"), "x-default": athletesPath("en") } }, openGraph: { locale: OG_LOCALE[l], title: x.hubTitle, description: x.hubLead, images: OG_IMG } };
 }
 export async function HubPage({ lang, seg, race }: { lang: string; seg: string; race?: string }) {
   const l = gate(lang, seg);
@@ -107,22 +118,36 @@ type SP = { a?: string; race?: string; slug?: string; done?: string; err?: strin
 const rankArgs = (sp: SP) => ({ c: sp.c && /^[A-Z]{2}$/.test(sp.c) ? sp.c : null, sex: sp.sex === "M" || sp.sex === "F" ? (sp.sex as "M" | "F") : null, m: (sp.m === "half" || sp.m === "finishes" ? sp.m : "full") as RankMetric });
 const countryName = (cc: string, l: AthLang) => { try { return new Intl.DisplayNames([LOCALE[l]], { type: "region" }).of(cc) ?? cc; } catch { return cc; } };
 const rankPlace = (c: string | null, l: AthLang) => (c ? fill(CAR[l].rkIn, { country: countryName(c, l) }) : CAR[l].rkWorld);
+/** Il luogo come va nel titolo: "from Italy" / "in the world" in inglese, "Italia" / "mondiale" in italiano. */
+const rankPlaceT = (c: string | null, l: AthLang) => (l === "it" ? (c ? countryName(c, l) : CAR.it.rkWorldT) : rankPlace(c, l));
+type RankSelSex = { c: string | null; m: RankMetric; sex: "M" | "F" | null };
+/** Classifiche: titolo e descrizione per distanza e paese; in indice solo senza filtro per sesso e per i paesi in elenco. */
+function rankMeta(l: AthLang, r: RankSelSex): Metadata {
+  const c = CAR[l], place = rankPlaceT(r.c, l);
+  const title = fill(c[`rkT_${r.m}`], { place }), description = fill(c[`rkD_${r.m}`], { place });
+  const can = (k: string) => rankPath(k, { c: r.c, m: r.m });
+  const index = !r.sex && (!r.c || RANK_COUNTRIES.includes(r.c));
+  return { title: brand(title), description, robots: index ? undefined : { index: false, follow: true }, alternates: { canonical: can(l), languages: { en: can("en"), it: can("it"), "x-default": can("en") } }, openGraph: { locale: OG_LOCALE[l], title, description, images: OG_IMG } };
+}
 
 export async function slugMetadata(lang: string, slug: string, sp: SP = {}): Promise<Metadata> {
   const l = athLang(lang), x = ATH[l];
   if (slug === COMPARE_SEG[l]) return { title: `${x.cmpTitle} · 24/7 Coach`, description: x.cmpLead, robots: { index: false, follow: true } };
   if (slug === REMOVE_SEG[l]) return { title: `${x.rmTitle} · 24/7 Coach`, robots: { index: false, follow: false } };
-  if (slug === RANK_SEG[l]) { const c = CAR[l], r = rankArgs(sp); const title = fill(c.rkTitle, { place: r.c ? ` ${rankPlace(r.c, l)}` : "" }); const can = (k: string) => rankPath(k, { c: r.c, m: r.m }); return { title: `${title} · 24/7 Coach`, description: c.rkLead, robots: r.sex ? { index: false, follow: true } : undefined, alternates: { canonical: can(l), languages: { en: can("en"), it: can("it"), "x-default": can("en") } }, openGraph: { locale: OG_LOCALE[l], title, description: c.rkLead } }; }
+  if (slug === RANK_SEG[l]) return rankMeta(l, rankArgs(sp));
   if (slug === CLAIM_SEG[l]) return { title: `${CAR[l].clTitle} · 24/7 Coach`, robots: { index: false, follow: false } };
-  if (slug === EQUIV_SEG[l]) { const c = CAR[l]; const d0 = fill(c.eqLead, { n: eqCount().toLocaleString(LOCALE[l]) }); return { title: `${c.eqTitle} · 24/7 Coach`, description: d0, alternates: { canonical: equivPath(l), languages: { en: equivPath("en"), it: equivPath("it"), "x-default": equivPath("en") } }, openGraph: { locale: OG_LOCALE[l], title: c.eqTitle, description: d0 } }; }
+  if (slug === EQUIV_SEG[l]) { const c = CAR[l]; const d0 = fill(c.eqLead, { n: eqCount().toLocaleString(LOCALE[l]) }); return { title: brand(c.eqTitle), description: d0, alternates: { canonical: equivPath(l), languages: { en: equivPath("en"), it: equivPath("it"), "x-default": equivPath("en") } }, openGraph: { locale: OG_LOCALE[l], title: c.eqTitle, description: d0, images: OG_IMG } }; }
   const d = await getAthlete(slug);
   if (!d) return { robots: { index: false } };
   const a = d.athlete;
   const v = { name: a.name, country: a.country ? ` (${a.country})` : "", races: a.races, y1: a.first_year ?? "", y2: a.last_year ?? "" };
   const title = fill(x.athTitle, v);
-  const desc = careerSummary(a, d.results, careerRows(d.results), l).slice(0, 3).join(" ").slice(0, 300) || fill(x.athDesc, v);
+  const sum = careerSummary(a, d.results, careerRows(d.results), l).slice(0, 3).join(" ");
+  const desc = (sum.length > 300 ? `${sum.slice(0, 297).replace(/\s+\S*$/, "")}…` : sum) || fill(x.athDesc, v);
   const img = { url: `/api/site/athlete-card?slug=${slug}&lang=${l}`, width: 1200, height: 630, alt: a.name };
-  return { title: `${title} · 24/7 Coach`, description: desc, alternates: { canonical: athletePath(l, slug), languages: { en: athletePath("en", slug), it: athletePath("it", slug), "x-default": athletePath("en", slug) } }, openGraph: { type: "profile", locale: OG_LOCALE[l], title, description: desc, images: [img] }, twitter: { card: "summary_large_image", title, description: desc, images: [img.url] } };
+  // una gara sola e nessun tempo di rilievo: la scheda resta visibile ma fuori dai motori (vedi isIndexableAthlete)
+  const robots = isIndexableAthlete(a) ? undefined : { index: false, follow: true };
+  return { title: brand(title), description: desc, robots, alternates: { canonical: athletePath(l, slug), languages: { en: athletePath("en", slug), it: athletePath("it", slug), "x-default": athletePath("en", slug) } }, openGraph: { type: "profile", locale: OG_LOCALE[l], title, description: desc, images: [img] }, twitter: { card: "summary_large_image", title, description: desc, images: [img.url] } };
 }
 
 export async function SlugPage({ lang, seg, slug, sp }: { lang: string; seg: string; slug: string; sp: SP }) {
@@ -131,21 +156,22 @@ export async function SlugPage({ lang, seg, slug, sp }: { lang: string; seg: str
     // segmenti speciali nell'altra lingua → quelli giusti
     const l0 = athLang(lang);
     const other: AthLang = l0 === "en" ? "it" : "en";
-    if (slug === COMPARE_SEG[other]) redirect(`${athletesPath(l0)}/${COMPARE_SEG[l0]}${qs ? `?${qs}` : ""}`);
-    if (slug === REMOVE_SEG[other]) redirect(`${athletesPath(l0)}/${REMOVE_SEG[l0]}${qs ? `?${qs}` : ""}`);
-    if (slug === CLAIM_SEG[other]) redirect(`${claimPath(l0)}${qs ? `?${qs}` : ""}`);
-    if (slug === EQUIV_SEG[other]) redirect(`${equivPath(l0)}${qs ? `?${qs}` : ""}`);
-    if (slug === RANK_SEG[other]) redirect(`${athletesPath(l0)}/${RANK_SEG[l0]}${qs ? `?${qs}` : ""}`);
+    if (slug === COMPARE_SEG[other]) go(lang, `${athletesPath(l0)}/${COMPARE_SEG[l0]}${qs ? `?${qs}` : ""}`);
+    if (slug === REMOVE_SEG[other]) go(lang, `${athletesPath(l0)}/${REMOVE_SEG[l0]}${qs ? `?${qs}` : ""}`);
+    if (slug === CLAIM_SEG[other]) go(lang, `${claimPath(l0)}${qs ? `?${qs}` : ""}`);
+    if (slug === EQUIV_SEG[other]) go(lang, `${equivPath(l0)}${qs ? `?${qs}` : ""}`);
+    // classifiche: sempre all'indirizzo a percorso (anche dai vecchi ?c=IT&m=half)
+    if (isRankSeg(slug) && (slug !== RANK_SEG[l0] || lang !== l0 || seg !== SEG[l0] || sp.c || sp.m)) { const r = rankArgs(sp); go(lang, rankPath(l0, { c: r.c, m: r.m, sex: r.sex })); }
   }
   const l = gate(lang, seg, `/${slug}${qs ? `?${qs}` : ""}`);
-  if (slug === RESULTS_SEG.en || slug === RESULTS_SEG.it) redirect(athletesPath(l));
+  if (slug === RESULTS_SEG.en || slug === RESULTS_SEG.it) go(l, athletesPath(l));
   if (slug === COMPARE_SEG[l]) return <ComparePage l={l} sp={sp} />;
   if (slug === REMOVE_SEG[l]) return <RemovePage l={l} sp={sp} />;
   if (slug === CLAIM_SEG[l]) return <ClaimPage l={l} sp={sp} />;
   if (slug === EQUIV_SEG[l]) return <EquivPage l={l} sp={sp} />;
-  if (slug === RANK_SEG[l]) return <RankPage l={l} sp={sp} />;
+  if (slug === RANK_SEG[l]) return <RankPage l={l} r={rankArgs(sp)} />;
   const d = await getAthlete(slug);
-  if (!d) { const to = await athleteRedirect(slug); if (to) redirect(athletePath(l, to)); notFound(); }
+  if (!d) { const to = await athleteRedirect(slug); if (to) go(l, athletePath(l, to)); notFound(); }
   return <AthletePage l={l} a={d.athlete} results={d.results} />;
 }
 
@@ -180,7 +206,8 @@ async function AthletePage({ l, a, results }: { l: AthLang; a: Athlete; results:
   const byRace = new Map<string, AthResult[]>();
   for (const r of results) byRace.set(r.race_key, [...(byRace.get(r.race_key) ?? []), r]);
   const repeats = [...byRace.values()].filter((g) => g.filter((r) => r.status === "FIN").length >= 2).map((g) => g.filter((r) => r.status === "FIN").sort((p, q) => p.year - q.year));
-  const lastRace = results[0]?.race_key;
+  // guida alla gara (percorso, meteo, logistica) di ogni gara corsa, una volta sola
+  const guides = [...new Map(results.map((r) => editionById(r.edition_id)).filter((e): e is Edition => Boolean(e?.slug)).map((e) => [e.slug as string, { href: `${racesPath(l)}/${e.slug}`, name: e.name }])).values()].slice(0, 30);
   const c = CAR[l], car = careerRows(results), summary = careerSummary(a, results, car, l);
   const bestRow = car.filter((r) => r.r.cat === (a.best_full ? "full" : "half")).sort((p, q) => (p.r.finish as number) - (q.r.finish as number))[0];
   const eqHref = bestRow?.r.race_slug ? `${equivPath(l)}?from=${bestRow.r.race_slug.replace(/-20\d\d$/, "")}&t=${hms(bestRow.r.finish)}` : equivPath(l);
@@ -191,11 +218,11 @@ async function AthletePage({ l, a, results }: { l: AthLang; a: Athlete; results:
       <main>
         <div className="ld-rhead ld-chead">
           <div className="ld-wrap">
-            <p className="mono"><Link href={athletesPath(l)}>{x.nav}</Link> · {x.athKicker}</p>
-            <h1 style={{ marginTop: 8 }}>{flag(a.country)} {a.name} <em>{x.athH1b}</em></h1>
+            <p className="mono"><Link href={athletesPath(l)}>{x.nav}</Link> · {x.athKicker}{a.country ? <> · <span aria-hidden="true">{flag(a.country)}</span> {countryName(a.country, l)}</> : null}</p>
+            <h1 style={{ marginTop: 8 }}>{a.name} <em>{x.athH1b}</em></h1>
             <p className="ld-lead ld-car-sum">{summary.join(" ")}</p>
             <div className="ld-ctiles" style={{ marginTop: 22 }}>
-              <div className="ld-stat"><b className="num">{a.races}</b><span>{x.tRaces}{a.first_year ? ` · ${a.first_year === a.last_year ? a.first_year : `${a.first_year}–${a.last_year}`}` : ""}</span></div>
+              <div className="ld-stat"><b className="num">{a.races}</b><span>{a.races === 1 ? x.tRaces1 : x.tRaces}{a.first_year ? ` · ${a.first_year === a.last_year ? a.first_year : `${a.first_year}–${a.last_year}`}` : ""}</span></div>
               <div className="ld-stat"><b className="num">{a.finishes}</b><span>{x.tFin}</span></div>
               {a.best_full ? <div className="ld-stat"><b className="num">{hms(a.best_full)}</b><span>{x.tBestFull}</span></div> : null}
               {a.best_half ? <div className="ld-stat"><b className="num">{hms(a.best_half)}</b><span>{x.tBestHalf}</span></div> : null}
@@ -225,8 +252,9 @@ async function AthletePage({ l, a, results }: { l: AthLang; a: Athlete; results:
 
         <section className="ld-sec">
           <div className="ld-wrap">
-            <h2>{x.allRaces}</h2>
+            <h2>{fill(x.allRacesOf, { name: a.name })}</h2>
             <div style={{ marginTop: 16 }}><ResultsTable rows={results} l={l} x={x} /></div>
+            {guides.length ? <p className="note" style={{ marginTop: 14 }}>{x.raceGuides} {guides.map((g, i) => <span key={g.href}>{i ? " · " : ""}<Link href={g.href}>{g.name}</Link></span>)}</p> : null}
           </div>
         </section>
 
@@ -282,14 +310,14 @@ async function AthletePage({ l, a, results }: { l: AthLang; a: Athlete; results:
               <a className="btn btn-ghost" href={`/api/site/athlete-card?slug=${a.slug}&lang=${l}&dl=1`} rel="nofollow">{c.dlCard}</a>
             </div>
             <p className="note" style={{ marginTop: 10 }}>{c.dlNote}</p>
-            <p style={{ marginTop: 18 }}><Link href={claimPath(l, a.slug)} rel="nofollow">{c.claimLink} →</Link></p>
+            <p style={{ marginTop: 18 }}><Link href={claimPath(l, a.slug)} rel="nofollow" prefetch={false}>{c.claimLink} →</Link></p>
           </div>
         </section>
 
         <section className="ld-sec">
           <div className="ld-wrap">
             <p className="note">{x.srcNote}</p>
-            <p className="note" style={{ marginTop: 8 }}>{x.privNote} <Link href={removePath(l, a.slug)}>{x.privLink}</Link></p>
+            <p className="note" style={{ marginTop: 8 }}>{x.privNote} <Link href={removePath(l, a.slug)} rel="nofollow" prefetch={false}>{x.privLink}</Link></p>
           </div>
         </section>
       </main>
@@ -482,24 +510,43 @@ async function EquivPage({ l, sp }: { l: AthLang; sp: SP }) {
   );
 }
 
-async function RankPage({ l, sp }: { l: AthLang; sp: SP }) {
+/** Classifica a percorso: /{lang}/athletes/rankings/{paese|world}[/{distanza}]. Ogni variante (altra lingua, sigla ISO, world senza distanza) va all'indirizzo canonico. */
+export async function rankRouteMetadata(lang: string, country: string, metric: string | undefined, sp: SP = {}): Promise<Metadata> {
+  const r = parseRank(country, metric);
+  if (!r) return { robots: { index: false } };
+  return rankMeta(athLang(lang), { ...r, sex: rankArgs(sp).sex });
+}
+export async function RankRoutePage({ lang, seg, seg0, country, metric, sp }: { lang: string; seg: string; seg0: string; country: string; metric?: string; sp: SP }) {
+  if (!isAiCoachMode() || !isLang(lang) || !isRankSeg(seg0)) notFound();
+  const l = athLang(lang), r = parseRank(country, metric);
+  if (!r) notFound();
+  const sex = rankArgs(sp).sex;
+  const canon = rankPath(l, { c: r.c, m: r.m, sex });
+  const cur = `/${lang}/${seg}/${seg0}/${country}${metric ? `/${metric}` : ""}${sex ? `?sex=${sex}` : ""}`;
+  if (canon !== cur) go(lang, canon);
+  return <RankPage l={l} r={{ ...r, sex }} />;
+}
+
+async function RankPage({ l, r }: { l: AthLang; r: RankSelSex }) {
   const { t, x } = await shell(l);
-  const c = CAR[l], r = rankArgs(sp);
+  const c = CAR[l];
   const rows = await getRanking({ metric: r.m, country: r.c, sex: r.sex, limit: 100 });
   const place = rankPlace(r.c, l);
   const here = rankPath(l, { c: r.c, m: r.m });
-  const ld = { "@context": "https://schema.org", "@type": "ItemList", "@id": `${SITE}${here}#ranking`, name: `${c.rkH1a} ${place}`, numberOfItems: rows.length, itemListOrder: "https://schema.org/ItemListOrderAscending",
+  const h1 = c[`rkH1_${r.m}`];
+  const top = rows[0];
+  const ld = { "@context": "https://schema.org", "@type": "ItemList", "@id": `${SITE}${here}#ranking`, name: `${h1} ${place}`, numberOfItems: rows.length, itemListOrder: "https://schema.org/ItemListOrderAscending",
     itemListElement: rows.slice(0, 50).map((a, i) => ({ "@type": "ListItem", position: i + 1, url: `${SITE}${athletePath(l, a.slug)}`, name: a.name })) };
   const tab = (m: RankMetric, label: string) => <Link className={r.m === m ? "on" : ""} href={rankPath(l, { c: r.c, sex: r.sex, m })}>{label}</Link>;
   return (
     <div className="ld">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([orgLd(), breadcrumbLd([{ name: "24/7 Coach", url: `/${l}` }, { name: x.nav, url: athletesPath(l) }, { name: c.rkLink, url: rankPath(l) }]), ld]) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([orgLd(), breadcrumbLd([{ name: "24/7 Coach", url: `/${l}` }, { name: x.nav, url: athletesPath(l) }, { name: c.rkLink, url: rankPath(l) }, ...(r.c || r.m !== "full" ? [{ name: `${h1} ${place}`, url: here }] : [])]), ld]) }} />
       <SiteNav lang={l} t={t} altPaths={alt((k) => rankPath(k, { c: r.c, sex: r.sex, m: r.m }))} />
       <main>
         <div className="ld-rhead ld-chead">
           <div className="ld-wrap">
             <p className="mono"><Link href={athletesPath(l)}>{x.nav}</Link> · {c.rkLink}</p>
-            <h1 style={{ marginTop: 8 }}>{c.rkH1a} <em>{place}</em></h1>
+            <h1 style={{ marginTop: 8 }}>{h1} <em>{place}</em></h1>
             <p className="ld-lead">{c.rkLead}</p>
           </div>
         </div>
@@ -530,6 +577,14 @@ async function RankPage({ l, sp }: { l: AthLang; sp: SP }) {
             <p className="note" style={{ marginTop: 16 }}>{c.rkNote}</p>
           </div>
         </section>
+        {top && !r.sex ? (
+          <section className="ld-sec">
+            <div className="ld-wrap">
+              <h2>{fill(c[`rkQ_${r.m}`], { place: rankPlaceT(r.c, l) })}</h2>
+              <p className="ld-lead"><Link href={athletePath(l, top.slug)}>{top.name}</Link>{fill(r.m === "finishes" ? c.rkA_fin : c.rkA_time, { name: "", place, t: r.m === "finishes" ? top.finishes : hms(r.m === "full" ? top.rank_full : top.rank_half), n: rows.length })}</p>
+            </div>
+          </section>
+        ) : null}
         <section className="ld-sec">
           <div className="ld-wrap">
             <h2>{c.rkLink}</h2>
@@ -595,24 +650,31 @@ function editionLd(e: Edition, l: AthLang, description: string) {
 }
 
 // ------------------------------------------------------------------ classifica di un'edizione
-type EdSP = { sex?: string; ag?: string; p?: string };
+type EdSP = { sex?: string; ag?: string; p?: string; page?: string };
 const AG_ORDER = ["PRO", "18-24", "25-29", "30-34", "35-39", "40-44", "45-49", "50-54", "55-59", "60-64", "65-69", "70-74", "75-79", "80-84"];
 
 export async function editionMetadata(lang: string, seg0: string, id: string, sp: EdSP): Promise<Metadata> {
+  if (isRankSeg(seg0)) return rankRouteMetadata(lang, id, undefined, sp);
   const l = athLang(lang), x = ATH[l], e = editionById(id);
   if (!e || (seg0 !== RESULTS_SEG.en && seg0 !== RESULTS_SEG.it)) return { robots: { index: false } };
   const v = { race: editionLabel(e), fin: e.fin.toLocaleString(LOCALE[l]) };
   const title = fill(x.edTitle, v), desc = fill(x.edDesc, v);
   const filtered = Boolean(sp.sex || sp.ag || (sp.p && sp.p !== "1"));
-  return { title: `${title} · 24/7 Coach`, description: desc, robots: filtered ? { index: false, follow: true } : undefined, alternates: { canonical: editionPath(l, id), languages: { en: editionPath("en", id), it: editionPath("it", id), "x-default": editionPath("en", id) } }, openGraph: { locale: OG_LOCALE[l], title, description: desc } };
+  // pagine successive della classifica intera: fuori dall'indice ma con canonical su se stesse, così i link agli atleti vengono seguiti
+  const pn = !sp.sex && !sp.ag ? Math.max(1, Math.min(500, Number(sp.p) || 1)) : 1;
+  const can = pn > 1 ? `${editionPath(l, id)}?p=${pn}` : editionPath(l, id);
+  return { title: brand(pn > 1 ? `${title} (${pn})` : title), description: desc, robots: filtered ? { index: false, follow: true } : undefined, alternates: { canonical: can, languages: { en: editionPath("en", id), it: editionPath("it", id), "x-default": editionPath("en", id) } }, openGraph: { locale: OG_LOCALE[l], title, description: desc, images: OG_IMG } };
 }
 
 export async function EditionPage({ lang, seg, seg0, id, sp }: { lang: string; seg: string; seg0: string; id: string; sp: EdSP }) {
+  if (isRankSeg(seg0)) return <RankRoutePage lang={lang} seg={seg} seg0={seg0} country={id} sp={sp} />;
   const qs = new URLSearchParams(Object.entries(sp).filter(([, v]) => typeof v === "string") as [string, string][]).toString();
-  if (isLang(lang) && (seg0 === RESULTS_SEG.en || seg0 === RESULTS_SEG.it) && seg0 !== RESULTS_SEG[athLang(lang)]) redirect(`${editionPath(athLang(lang), id)}${qs ? `?${qs}` : ""}`);
+  if (isLang(lang) && (seg0 === RESULTS_SEG.en || seg0 === RESULTS_SEG.it) && seg0 !== RESULTS_SEG[athLang(lang)]) go(lang, `${editionPath(athLang(lang), id)}${qs ? `?${qs}` : ""}`);
   const l = gate(lang, seg, `/${seg0}/${id}${qs ? `?${qs}` : ""}`);
   const e = seg0 === RESULTS_SEG[l] ? editionById(id) : null;
   if (!e) notFound();
+  // ?page=N (scritto a mano o da altri siti) vale ?p=N
+  if (sp.page && !sp.p) { const q = new URLSearchParams(); if (sp.ag) q.set("ag", sp.ag); else if (sp.sex) q.set("sex", sp.sex); if (Number(sp.page) > 1) q.set("p", String(Math.floor(Number(sp.page)))); const s2 = q.toString(); go(l, `${editionPath(l, e.id)}${s2 ? `?${s2}` : ""}`); }
   const { t, x } = await shell(l);
   const sex = sp.sex === "M" || sp.sex === "F" ? sp.sex : null;
   const ag = sp.ag && /^[MF](PRO|\d\d-\d\d)$/.test(sp.ag) ? sp.ag : null;
@@ -632,18 +694,30 @@ export async function EditionPage({ lang, seg, seg0, id, sp }: { lang: string; s
   const raceUrl = e.slug ? `${racesPath(l)}/${e.slug}` : null;
   const n = (v: number) => v.toLocaleString(LOCALE[l]);
   const agSex = ag ? ag[0] : sex;
+  // Vincitori: solo dalla prima pagina senza filtri, e solo se il primo arrivato ha ancora il nome
+  // (chi ha chiesto la rimozione resta anonimo: in quel caso non si dichiara nessun vincitore).
+  const plain = !sex && !ag && page === 1;
+  const label = editionLabel(e);
+  const firstM = plain ? rows.find((r) => r.age_group?.startsWith("M")) : undefined, firstF = plain ? rows.find((r) => r.age_group?.startsWith("F")) : undefined;
+  const won = !plain || !rows[0]?.name ? null
+    : rows[0] === firstM && firstF?.name ? fill(x.edWho2, { m: rows[0].name, race: label, tm: hms(rows[0].finish), w: firstF.name, tw: hms(firstF.finish) })
+    : fill(x.edWho1, { m: rows[0].name, race: label, tm: hms(rows[0].finish) });
+  const recap = recapEdition(e.id);
+  const desc = fill(x.edDesc, { race: label, fin: n(e.fin) });
+  const topLd = plain ? finishersLd(here, fill(x.edTop, { race: label }), rows.slice(0, 10).filter((r) => r.name && r.slug).map((r) => ({ name: r.name as string, url: athletePath(l, r.slug as string), position: r.rank_overall })), `${SITE}${here}#event`) : null;
   return (
     <div className="ld">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([orgLd(), breadcrumbLd([{ name: "24/7 Coach", url: `/${l}` }, { name: x.nav, url: athletesPath(l) }, { name: editionLabel(e), url: here }]), editionLd(e, l, fill(x.edDesc, { race: editionLabel(e), fin: n(e.fin) }))]) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([orgLd(), breadcrumbLd([{ name: "24/7 Coach", url: `/${l}` }, { name: x.nav, url: athletesPath(l) }, { name: label, url: here }]), editionLd(e, l, desc), topLd].filter(Boolean)) }} />
       <SiteNav lang={l} t={t} altPaths={alt((k) => editionPath(k, e.id))} />
       <main>
         <div className="ld-rhead ld-chead">
           <div className="ld-wrap">
             <p className="mono"><Link href={athletesPath(l)}>{x.nav}</Link> · {x.edKicker}</p>
-            <h1 style={{ marginTop: 8 }}>{e.name} <em>{e.y}</em></h1>
+            <h1 style={{ marginTop: 8 }}>{e.name} {e.y}{editionTag(e.id)} <em>{x.edH1b}</em></h1>
             <p className="ld-lead">{fmtDate(e.date, l)} · {fill(x.edFound, { n: n(e.fin) })}</p>
             <div className="ld-cta">
               {raceUrl ? <Link className="btn btn-ghost" href={raceUrl}>{x.edRace} →</Link> : null}
+              {recap ? <Link className="btn btn-ghost" href={recapPath(l, e.id)}>{x.edRecap} →</Link> : null}
               {others.map((o) => <Link key={o.id} className="btn btn-ghost" href={editionPath(l, o.id)}>{editionLabel(o).replace(o.name, "").trim()}</Link>)}
             </div>
             <p className="lab" style={{ marginTop: 22 }}>{x.edSearch}</p>
@@ -691,6 +765,20 @@ export async function EditionPage({ lang, seg, seg0, id, sp }: { lang: string; s
             <p className="note" style={{ marginTop: 8 }}>{x.privNote} <Link href={removePath(l)}>{x.privLink}</Link></p>
           </div>
         </section>
+        {plain ? (
+          <section className="ld-sec">
+            <div className="ld-wrap">
+              {won ? <><h2>{fill(x.edWhoH, { race: label })}</h2><p className="ld-lead">{won} {fill(x.edWhoFin, { fin: n(e.fin), date: fmtDateLong(e.date, l) })}</p></> : null}
+              <h2 style={won ? { marginTop: 34 } : undefined}>{fill(x.edHowH, { race: label })}</h2>
+              <p className="ld-lead">{x.edHowP}</p>
+              <div className="ld-cta">
+                {recap ? <Link className="btn btn-ghost" href={recapPath(l, e.id)}>{x.edRecap} →</Link> : null}
+                {raceUrl ? <Link className="btn btn-ghost" href={raceUrl}>{x.edRace} →</Link> : null}
+                <Link className="btn btn-ghost" href={rankPath(l, { m: e.cat === "half" ? "half" : "full" })}>{CAR[l].rkLink} →</Link>
+              </div>
+            </div>
+          </section>
+        ) : null}
       </main>
       <SiteFooter t={t} lang={l} />
     </div>

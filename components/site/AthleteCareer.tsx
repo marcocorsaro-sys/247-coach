@@ -14,7 +14,7 @@ const best = (rows: CareerRow[], cat: "full" | "half", key: (c: CareerRow) => nu
 export function careerSummary(a: Athlete, results: AthResult[], rows: CareerRow[], l: AthLang): string[] {
   const c = CAR[l], out: string[] = [];
   if (a.races <= 1 && results[0]) out.push(fill(c.sum1one, { name: a.name, race: raceLabel(results[0]) }));
-  else out.push(fill(c.sum1, { name: a.name, races: a.races, racesW: a.races === 1 ? c.race1 : c.raceN, y1: a.first_year ?? "", y2: a.last_year ?? "", fin: a.finishes }));
+  else out.push(fill(a.first_year && a.first_year === a.last_year ? c.sum1y : c.sum1, { name: a.name, races: a.races, racesW: a.races === 1 ? c.race1 : c.raceN, y1: a.first_year ?? "", y2: a.last_year ?? "", fin: a.finishes }));
   const bf = best(rows, "full", (x) => x.r.finish), bh = best(rows, "half", (x) => x.r.finish);
   if (bf) out.push(fill(c.sumBestFull, { t: hms(bf.r.finish), race: raceLabel(bf.r) }));
   if (bh) out.push(fill(c.sumBestHalf, { t: hms(bh.r.finish), race: raceLabel(bh.r) }));
@@ -100,7 +100,8 @@ export function FieldTable({ rows, l, x }: { rows: CareerRow[]; l: AthLang; x: X
   );
 }
 
-/** ProfilePage + Person: chi è l'atleta e a quali gare ha partecipato. */
+/** ProfilePage + Person: chi è l'atleta e a quali gare ha partecipato. Solo quello che la pagina mostra
+ *  (nome, paese, gare): niente sesso, età o altri dati personali nei dati strutturati. */
 export function athleteLd(a: Athlete, results: AthResult[], l: AthLang, summary: string) {
   const url = `${SITE}${athletePath(l, a.slug)}`;
   return {
@@ -108,7 +109,6 @@ export function athleteLd(a: Athlete, results: AthResult[], l: AthLang, summary:
     mainEntity: {
       "@type": "Person", "@id": `${url}#athlete`, name: a.name, url, description: summary,
       ...(a.country ? { nationality: { "@type": "Country", identifier: a.country } } : {}),
-      ...(a.sex === "M" || a.sex === "F" ? { gender: a.sex === "M" ? "Male" : "Female" } : {}),
       performerIn: results.slice(0, 30).map((r) => ({
         "@type": "SportsEvent", name: raceLabel(r), sport: "Triathlon", ...(r.race_date ? { startDate: r.race_date } : {}),
         ...(editionById(r.edition_id) ? { url: `${SITE}${editionPath(l, r.edition_id)}` } : {}),

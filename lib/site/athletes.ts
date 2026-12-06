@@ -58,7 +58,7 @@ export async function getEditionResults(editionId: string, opts: { sex?: "M" | "
   } catch { return { rows: [], total: 0 }; }
 }
 
-export type Athlete = { cid: string; slug: string; name: string; country: string | null; sex: string | null; races: number; finishes: number; first_year: number | null; last_year: number | null; best_full: number | null; best_half: number | null };
+export type Athlete = { cid: string; slug: string; name: string; country: string | null; sex: string | null; races: number; finishes: number; first_year: number | null; last_year: number | null; best_full: number | null; best_half: number | null; rank_full?: number | null; rank_half?: number | null };
 export type AthResult = {
   edition_id: string; source_row?: number | null; race_key: string; race_slug: string | null; race_name: string; cat: "full" | "half"; year: number; race_date: string | null;
   bib: string | null; age_group: string | null; status: string | null;
@@ -86,6 +86,35 @@ export async function athleteRedirect(slug: string): Promise<string | null> {
     return (data as { to_slug: string } | null)?.to_slug ?? null;
   } catch { return null; }
 }
+
+// ---------------------------------------------------------------- indicizzazione delle schede atleta
+// Una scheda con una sola gara ripete una riga della classifica dell'edizione: non aggiunge nulla
+// e, su centinaia di migliaia di pagine, consuma la scansione dei motori. Si indicizzano solo le
+// schede con una storia (almeno ATH_INDEX.minFinishes gare finite: andamento, confronto con il
+// gruppo, stessa gara in anni diversi) o con un tempo di rilievo su percorso completo
+// (rank_full / rank_half: migliori tempi su edizioni non accorciate). Le altre restano visibili
+// e raggiungibili ma con noindex,follow. La sitemap atleti deve usare la stessa regola.
+export const ATH_INDEX = { minFinishes: 3, fastFull: 36000, fastHalf: 17100 } as const; // 10:00:00 e 4:45:00
+export type AthIndexFields = { slug: string; name: string | null; finishes: number | null; rank_full?: number | null; rank_half?: number | null };
+/** Un nome vero: almeno due parole di due lettere, non "anonymous", e uno slug che comincia con una lettera
+ *  (fuori i profili senza nome, numerici o fatti di iniziali: "00-00-…", "100-anonymous-…", "a-b-…"). */
+export function hasRealName(a: { slug: string; name: string | null }): boolean {
+  if (!a.name || !/^[a-z]/.test(a.slug) || /anonym|unknown|^n\/?a\b/i.test(a.name)) return false;
+  return (a.name.normalize("NFD").match(/\p{L}{2,}/gu) ?? []).length >= 2;
+}
+/** La scheda di questo atleta va nei motori di ricerca e nella sitemap?
+ *  Nome vero E (almeno 3 gare finite O un miglior tempo di rilievo su percorso completo). */
+export function isIndexableAthlete(a: AthIndexFields): boolean {
+  if (!hasRealName(a)) return false;
+  return (a.finishes ?? 0) >= ATH_INDEX.minFinishes
+    || (a.rank_full != null && a.rank_full <= ATH_INDEX.fastFull)
+    || (a.rank_half != null && a.rank_half <= ATH_INDEX.fastHalf);
+}
+/** La parte numerica della regola come filtro PostgREST: db.from("ath_athletes").select("slug,name").or(ATH_INDEX_OR);
+ *  il controllo sul nome va fatto sulle righe con hasRealName (o in SQL, sotto). */
+export const ATH_INDEX_OR = `finishes.gte.${ATH_INDEX.minFinishes},rank_full.lte.${ATH_INDEX.fastFull},rank_half.lte.${ATH_INDEX.fastHalf}`;
+/** La stessa regola in SQL (condizione where su ath_athletes), per una funzione ath_sitemap allineata. */
+export const ATH_INDEX_SQL = `(finishes >= ${ATH_INDEX.minFinishes} or rank_full <= ${ATH_INDEX.fastFull} or rank_half <= ${ATH_INDEX.fastHalf}) and slug ~ '^[a-z]' and name !~* '(anonym|unknown)' and name ~ '[[:alpha:]]{2,}[^[:alpha:]]+(.*[^[:alpha:]])?[[:alpha:]]{2,}'`;
 
 export type RankMetric = "full" | "half" | "finishes";
 export type RankHit = { slug: string; name: string; country: string | null; sex: string | null; finishes: number; rank_full: number | null; rank_half: number | null };
@@ -134,10 +163,10 @@ export const ATH: Record<AthLang, Txt> = {
     hubLead: "Search IRONMAN results from 2017 and 70.3 results from 2022 by name, up to 2026: every race, every split, and side-by-side comparisons.",
     searchPh: "Name and surname, at least 3 letters", searchBtn: "Search", none: "No athlete found with that name.", typeMore: "Type at least three letters.",
     inRace: "Only athletes who raced", results: "results", race1: "race", raceN: "races",
-    athTitle: "{name}: IRONMAN and 70.3 results, times and splits", athDesc: "{name}{country}: {races} IRONMAN and 70.3 races from {y1} to {y2}, with swim, bike and run splits, rankings and comparisons.",
+    athTitle: "{name} IRONMAN results: all races, splits and PB", athDesc: "{name}{country}: {races} IRONMAN and 70.3 races from {y1} to {y2}, with swim, bike and run splits, rankings and comparisons.",
     athKicker: "Athlete results", athH1b: "IRONMAN results",
-    tRaces: "races on record", tFin: "finished", tBestFull: "best full distance", tBestHalf: "best 70.3",
-    allRaces: "All races", date: "Date", race: "Race", ag: "Age group", swim: "Swim", bike: "Bike", run: "Run", finish: "Finish", overall: "Overall", agRank: "AG", status: "Status",
+    tRaces: "races on record", tRaces1: "race on record", raceGuides: "Course and race guides:", tFin: "finished", tBestFull: "best full distance", tBestHalf: "best 70.3",
+    allRaces: "All races", allRacesOf: "All IRONMAN and 70.3 results of {name}", date: "Date", race: "Race", ag: "Age group", swim: "Swim", bike: "Bike", run: "Run", finish: "Finish", overall: "Overall", agRank: "AG", status: "Status",
     sameRace: "Same race, different years", sameLead: "How {name} did on the same course from one edition to the next. Differences are against the earlier year.",
     vs: "Compare with another athlete", vsLead: "Pick someone who raced the same event and see the gap leg by leg.",
     cmpTitle: "Compare IRONMAN athletes, leg by leg", cmpH1: "Compare athletes", cmpLead: "Side by side on the races they both did. Differences are against the first athlete.",
@@ -149,7 +178,8 @@ export const ATH: Record<AthLang, Txt> = {
     rmTitle: "Remove an athlete page", rmH1: "Remove my page", rmLead: "Fill this in and the page is deleted straight away: your name is removed from our database and your results stay only as anonymous times in the race statistics.",
     rmSlug: "Address of the page to remove", rmEmail: "Your email (optional, only if you want a confirmation)", rmNote: "Anything you want to tell us (optional)", rmBtn: "Remove the page", rmDone: "Done: the page has been removed.", rmNotFound: "We couldn't find that page. Paste its full address.",
     privH: "What we publish, and why", privP: "Athlete pages show what race organisers publish in their official results: name, country, age group, times and placings. We add nothing else, we don't show contact details, and we don't build profiles for advertising. The legal basis is our legitimate interest in reporting public sports results. You can ask for removal at any time; it is immediate.",
-    edTitle: "{race}: full results, splits and rankings", edDesc: "{race} results: {fin} finishers with swim, bike and run splits, by gender and age group. Search any athlete and compare.",
+    edTitle: "{race} results: winners, age groups and splits", edDesc: "{race} results: all {fin} finishers with swim, bike and run splits, overall winners and every age group. Search any athlete and compare.",
+    edH1b: "results", edWhoH: "Who won {race}?", edWho2: "{m} won {race} in {tm}. The first woman was {w} in {tw}.", edWho1: "{m} won {race} in {tm}.", edWhoFin: "{fin} athletes reached the finish line on {date}.", edHowH: "How do I find my {race} result?", edHowP: "Type a name in the search box above, or filter the table by gender and age group. Each name opens the athlete's page with every race on record, and the race report has the day in numbers.", edRecap: "Race report", edTop: "{race}: top finishers",
     edKicker: "Full results", edAll: "All", edMen: "Men", edWomen: "Women", edAg: "Age group", edFound: "{n} finishers", edPos: "#", edName: "Athlete", edPrev: "← Previous", edNext: "Next →", edPage: "Page {p} of {n}",
     edSearch: "Find an athlete in this race", edOther: "Other editions", edRace: "Course, weather and race guide", edAnon: "Removed on request", edLatest: "Latest results", edSee: "Full results",
     sAll: "Search races and athletes", sPh: "Race, city or athlete name", sRaces: "Races", sAthletes: "Athletes", sNone: "Nothing found.", sOpen: "Search", sAllAth: "All athletes →",
@@ -160,11 +190,11 @@ export const ATH: Record<AthLang, Txt> = {
     hubLead: "Cerca per nome nei risultati IRONMAN dal 2017 e 70.3 dal 2022, fino al 2026: ogni gara, ogni frazione, e i confronti fianco a fianco.",
     searchPh: "Nome e cognome, almeno 3 lettere", searchBtn: "Cerca", none: "Nessun atleta trovato con questo nome.", typeMore: "Scrivi almeno tre lettere.",
     inRace: "Solo atleti che hanno corso", results: "risultati", race1: "gara", raceN: "gare",
-    athTitle: "{name}: risultati IRONMAN e 70.3, tempi e frazioni", athDesc: "{name}{country}: {races} gare IRONMAN e 70.3 dal {y1} al {y2}, con tempi di nuoto, bici e corsa, posizioni e confronti.",
+    athTitle: "{name}: risultati IRONMAN, tutte le gare, frazioni e record", athDesc: "{name}{country}: {races} gare IRONMAN e 70.3 dal {y1} al {y2}, con tempi di nuoto, bici e corsa, posizioni e confronti.",
     athKicker: "Risultati atleta", athH1b: "risultati IRONMAN",
-    tRaces: "gare in archivio", tFin: "portate a termine", tBestFull: "miglior full distance", tBestHalf: "miglior 70.3",
-    allRaces: "Tutte le gare", date: "Data", race: "Gara", ag: "Categoria", swim: "Nuoto", bike: "Bici", run: "Corsa", finish: "Finale", overall: "Assoluta", agRank: "Cat.", status: "Esito",
-    sameRace: "Stessa gara, anni diversi", sameLead: "Come è andato {name} sullo stesso percorso da un'edizione all'altra. Le differenze sono rispetto all'anno precedente.",
+    tRaces: "gare in archivio", tRaces1: "gara in archivio", raceGuides: "Guide alle gare:", tFin: "portate a termine", tBestFull: "miglior full distance", tBestHalf: "miglior 70.3",
+    allRaces: "Tutte le gare", allRacesOf: "Tutti i risultati IRONMAN e 70.3 di {name}", date: "Data", race: "Gara", ag: "Categoria", swim: "Nuoto", bike: "Bici", run: "Corsa", finish: "Finale", overall: "Assoluta", agRank: "Cat.", status: "Esito",
+    sameRace: "Stessa gara, anni diversi", sameLead: "Come è andata per {name} sullo stesso percorso da un'edizione all'altra. Le differenze sono rispetto all'anno precedente.",
     vs: "Confronta con un altro atleta", vsLead: "Scegli qualcuno che ha corso la stessa gara e guarda il distacco frazione per frazione.",
     cmpTitle: "Confronta gli atleti IRONMAN, frazione per frazione", cmpH1: "Confronta gli atleti", cmpLead: "Fianco a fianco sulle gare che hanno corso entrambi. Le differenze sono rispetto al primo atleta.",
     cmpAdd: "Aggiungi un atleta", cmpNone: "Scegli almeno due atleti da confrontare.", cmpNoCommon: "Questi atleti non hanno gare in comune tra il 2017 e il 2026.", cmpCommon: "Gare in comune",
@@ -175,7 +205,8 @@ export const ATH: Record<AthLang, Txt> = {
     rmTitle: "Rimuovere una pagina atleta", rmH1: "Rimuovi la mia pagina", rmLead: "Compila il modulo e la pagina viene cancellata subito: il tuo nome sparisce dal nostro database e i tuoi risultati restano solo come tempi anonimi nelle statistiche di gara.",
     rmSlug: "Indirizzo della pagina da rimuovere", rmEmail: "La tua email (facoltativa, solo se vuoi una conferma)", rmNote: "Quello che vuoi dirci (facoltativo)", rmBtn: "Rimuovi la pagina", rmDone: "Fatto: la pagina è stata rimossa.", rmNotFound: "Non abbiamo trovato quella pagina. Incolla il suo indirizzo completo.",
     privH: "Cosa pubblichiamo, e perché", privP: "Le pagine atleta mostrano quello che gli organizzatori pubblicano nei risultati ufficiali: nome, paese, categoria, tempi e posizioni. Non aggiungiamo altro, non mostriamo contatti e non costruiamo profili a fini pubblicitari. La base giuridica è il nostro legittimo interesse a riportare risultati sportivi pubblici. Puoi chiedere la rimozione in qualsiasi momento: è immediata.",
-    edTitle: "{race}: classifica completa, frazioni e posizioni", edDesc: "Risultati {race}: {fin} arrivati con i tempi di nuoto, bici e corsa, per sesso e categoria. Cerca un atleta e confronta.",
+    edTitle: "Risultati {race}: classifica, vincitori e categorie", edDesc: "Risultati {race}: tutti i {fin} arrivati con i tempi di nuoto, bici e corsa, i vincitori assoluti e ogni categoria. Cerca un atleta e confronta.",
+    edH1b: "classifica", edWhoH: "Chi ha vinto {race}?", edWho2: "{m} ha vinto {race} in {tm}. La prima donna è stata {w} in {tw}.", edWho1: "{m} ha vinto {race} in {tm}.", edWhoFin: "{fin} atleti hanno tagliato il traguardo il {date}.", edHowH: "Come trovo il mio risultato a {race}?", edHowP: "Scrivi un nome nella ricerca qui sopra, oppure filtra la tabella per sesso e categoria. Ogni nome apre la scheda dell'atleta con tutte le gare in archivio, e il racconto di gara riporta i numeri della giornata.", edRecap: "Racconto di gara", edTop: "{race}: i primi arrivati",
     edKicker: "Classifica completa", edAll: "Tutti", edMen: "Uomini", edWomen: "Donne", edAg: "Categoria", edFound: "{n} arrivati", edPos: "#", edName: "Atleta", edPrev: "← Precedente", edNext: "Successiva →", edPage: "Pagina {p} di {n}",
     edSearch: "Cerca un atleta in questa gara", edOther: "Altre edizioni", edRace: "Percorso, meteo e guida alla gara", edAnon: "Rimosso su richiesta", edLatest: "Ultime classifiche", edSee: "Classifica completa",
     sAll: "Cerca gare e atleti", sPh: "Gara, città o nome dell'atleta", sRaces: "Gare", sAthletes: "Atleti", sNone: "Nessun risultato.", sOpen: "Cerca", sAllAth: "Tutti gli atleti →",

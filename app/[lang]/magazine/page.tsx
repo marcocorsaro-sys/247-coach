@@ -15,7 +15,10 @@ export function generateStaticParams() { return isAiCoachMode() ? [{ lang: "it" 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang } = await params;
   if (!isLang(lang)) return {};
-  return { title: `${ml(lang, "title")} · 24/7 Coach`, description: MAG[magLang(lang)].lead, alternates: { canonical: magPath(lang), languages: Object.fromEntries(LANGS.map((l) => [l, magPath(l)])) }, openGraph: { locale: OG_LOCALE[lang] } };
+  // titolo che dice cosa c'è (racconti di gara, risultati, anteprime) dove il testo esiste: inglese e italiano
+  const x = MAG[magLang(lang)], title = lang === "en" || lang === "it" ? `${ml(lang, "title")}: ${x.seoTitle}` : `${ml(lang, "title")} · 24/7 Coach`;
+  const description = lang === "en" || lang === "it" ? x.lead : ml(lang, "lead");
+  return { title, description, alternates: { canonical: magPath(lang), languages: { ...Object.fromEntries(LANGS.map((l) => [l, magPath(l)])), "x-default": magPath("en") } }, openGraph: { locale: OG_LOCALE[lang], type: "website", title, description, images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "24/7 Coach" }] } };
 }
 
 export default async function MagazinePage({ params }: Props) {

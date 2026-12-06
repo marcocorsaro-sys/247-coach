@@ -99,6 +99,29 @@ export const META: Bi<Record<CoachPage, { h1a: string; h1b: string; lead: string
   },
 };
 
+/** Titolo e descrizione per i motori di ricerca: dicono cosa c'è nella pagina con le parole di chi cerca
+ *  (i titoli a schermo, h1, restano quelli di META). Prezzi: gli stessi di PRICING e PRICE_EUR. */
+export const FREE_UNTIL = "2026-12-31";
+export const PAID_FROM = "2027-01-01";
+export const SEO: Bi<Record<CoachPage, { title: string; desc: string }>> = {
+  en: {
+    hub: { title: "AI triathlon coach for IRONMAN and 70.3 · 24/7 Coach", desc: "An AI triathlon coach that builds your IRONMAN or 70.3 plan around the hours you really have, sends each session to your watch and rewrites the week when life gets in the way. Free until 31 December 2026." },
+    how: { title: "How 24/7 Coach works: your first training plan in 10 minutes", desc: "From sign-up to your first triathlon training plan in four steps: your race, your hours, your watch. What you do once and what the coach does every day." },
+    week: { title: "A week with an AI triathlon coach: sessions and messages", desc: "Seven days with 24/7 Coach before a first 70.3: eight hours of training over six days, a work trip, and the messages between athlete and coach." },
+    adapts: { title: "A triathlon training plan that adapts: three cases, before and after", desc: "A ride that ran long, a skipped session, three nights in a hotel: what 24/7 Coach changes in the plan, before and after, and the rule behind each change." },
+    race: { title: "From race to training plan: how the AI coach prepares a 70.3", desc: "One real race, three questions: what the course asks, where you are today, and what goes into the weeks in between." },
+    pricing: { title: "24/7 Coach pricing and FAQ: free until 31 Dec 2026, then €15/month", desc: "24/7 Coach is free until 31 December 2026, no card asked. From 1 January 2027 it costs €15 a month, everything included. What you need to use it and the questions people ask first." },
+  },
+  it: {
+    hub: { title: "Coach AI di triathlon per IRONMAN e 70.3 · 24/7 Coach", desc: "Un coach AI di triathlon che costruisce il piano per il tuo IRONMAN o 70.3 sulle ore che hai davvero, manda ogni seduta sull'orologio e riscrive la settimana quando la vita si mette di mezzo. Gratis fino al 31 dicembre 2026." },
+    how: { title: "Come funziona 24/7 Coach: il primo piano in 10 minuti", desc: "Dall'iscrizione al primo piano di allenamento per il triathlon in quattro passi: la tua gara, le tue ore, il tuo orologio. Cosa fai una volta sola e cosa fa il coach ogni giorno." },
+    week: { title: "Una settimana con un coach AI di triathlon: sedute e messaggi", desc: "Sette giorni con 24/7 Coach prima di un primo 70.3: otto ore di allenamento in sei giorni, una trasferta di lavoro e i messaggi tra atleta e coach." },
+    adapts: { title: "Un piano di triathlon che si adatta: tre casi, prima e dopo", desc: "Un lungo più lungo del previsto, una seduta saltata, tre notti in hotel: cosa cambia 24/7 Coach nel piano, prima e dopo, e la regola dietro ogni modifica." },
+    race: { title: "Dalla gara al piano: come il coach AI prepara un 70.3", desc: "Una gara vera, tre domande: cosa chiede il percorso, dove sei oggi e cosa va nelle settimane in mezzo." },
+    pricing: { title: "Prezzi e domande su 24/7 Coach: gratis fino al 31/12/2026, poi 15 € al mese", desc: "24/7 Coach è gratis fino al 31 dicembre 2026, senza carta. Dal 1° gennaio 2027 costa 15 € al mese, tutto compreso. Cosa serve per usarlo e le domande che ci si fa prima." },
+  },
+};
+
 // ---------------------------------------------------------------- hub
 export const HUB: Bi<{
   does: { t: string; p: string }[]; whoH: string; who: { t: string; p: string }[]; wontH: string; wont: string[]; pagesH: string;
