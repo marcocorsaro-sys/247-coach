@@ -9,11 +9,16 @@ import { availableLangs, seoFor } from "@/lib/site/seoLangs";
 import { SiteFooter, SiteNav } from "@/components/site/SiteShell";
 import { RaceRelated, ServiceBridge } from "@/components/site/RaceLinks";
 import { listRaces } from "@/lib/site/races";
-import { getPost } from "@/lib/site/magazine-read";
+import { getPost, latestPreviewSlug } from "@/lib/site/magazine-read";
 import { magPath, ml } from "@/lib/site/magazine-i18n";
 import type { Finisher } from "@/lib/site/magazine";
 import { RecapPage } from "@/components/site/Magazine";
-import { RECAP_PREFIX, getRecap, magLang, recapDek, recapEdition, recapHeadline, recapPath } from "@/lib/site/magazineDesk";
+import { MAG, RECAP_PREFIX, getRecap, magFill, magLang, recapDek, recapEdition, recapHeadline, recapPath } from "@/lib/site/magazineDesk";
+import { editionLabel, editionPath, editionsForRace } from "@/lib/site/athletes";
+import { breadcrumbLd, eventId, magArticleLd, orgLd } from "@/lib/site/jsonld";
+
+const OG_IMG = [{ url: "/opengraph-image", width: 1200, height: 630, alt: "24/7 Coach" }];
+const brand = (title: string) => (title.length <= 52 ? `${title} · 24/7 Coach` : title);
 
 export const revalidate = 1800;
 type Props = { params: Promise<{ lang: string; slug: string }> };
@@ -28,11 +33,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const title = recapHeadline(r, l2), description = recapDek(r, l2, LOCALE[lang]);
     // testo solo in italiano e inglese: le altre lingue rimandano all'inglese
     const can = recapPath(lang === "it" ? "it" : "en", e.id);
-    return { title: `${title} · 24/7 Coach`, description, robots: lang === "it" || lang === "en" ? undefined : { index: false, follow: true }, alternates: { canonical: can, languages: { it: recapPath("it", e.id), en: recapPath("en", e.id), "x-default": recapPath("en", e.id) } }, openGraph: { locale: OG_LOCALE[lang], type: "article", title, description } };
+    // nessuna data di pubblicazione: il racconto si compone dai risultati e non ha un momento di pubblicazione registrato
+    return { title: brand(title), description, robots: lang === "it" || lang === "en" ? undefined : { index: false, follow: true }, alternates: { canonical: can, languages: { it: recapPath("it", e.id), en: recapPath("en", e.id), "x-default": recapPath("en", e.id) } }, openGraph: { locale: OG_LOCALE[lang], type: "article", title, description, images: OG_IMG }, twitter: { card: "summary_large_image", title, description } };
   }
   const p = await getPost(slug, lang);
   if (!p) return {};
-  return { title: `${p.title} · 24/7 Coach`, description: p.dek ?? undefined, ...seoFor(lang, await availableLangs("site_magazine_translations", (p as unknown as { id: string }).id), (x) => magPath(x, slug)), openGraph: { locale: OG_LOCALE[lang], type: "article" } };
+  const dates = p as unknown as { published_at?: string | null; updated_at?: string | null };
+  const seo = seoFor(lang, await availableLangs("site_magazine_translations", p.id), (x) => magPath(x, slug));
+  // più anteprime settimanali della stessa gara: in indice solo l'ultima, le precedenti rimandano a quella
+  const latest = p.kind === "preview" && p.race_id ? await latestPreviewSlug(p.race_id) : null;
+  if (latest && latest !== slug) { const canLang = seo.robots ? SOURCE_LANG : lang; seo.robots = { index: false, follow: true }; seo.alternates = { canonical: magPath(canLang, latest) }; }
+  return { title: brand(p.title), description: p.dek ?? undefined, ...seo, openGraph: { locale: OG_LOCALE[lang], type: "article", title: p.title, description: p.dek ?? undefined, publishedTime: dates.published_at ?? undefined, modifiedTime: dates.updated_at ?? dates.published_at ?? undefined, images: OG_IMG }, twitter: { card: "summary_large_image", title: p.title, description: p.dek ?? undefined } };
 }
 
 function Table({ rows }: { rows: Finisher[] }) {
@@ -55,8 +66,22 @@ export default async function PostPage({ params }: Props) {
   const alt = Object.fromEntries(LANGS.map((x) => [x, magPath(x, slug)]));
   const res = p.data.results;
   const race = p.race_id ? (await listRaces(lang)).find((x) => x.id === p.race_id) ?? null : null;
+  // classifica collegata: per un recap l'edizione di quell'anno, per un'anteprima l'ultima già corsa
+  const eds = p.data.race_slug ? editionsForRace(p.data.race_slug) : [];
+  const today = new Date().toISOString().slice(0, 10), year = Number((p.data.race_date ?? "").slice(0, 4)) || null;
+  const edSame = eds.find((e) => e.y === year && e.date <= today) ?? null;
+  const edLast = edSame ? null : eds.find((e) => e.date <= today && e.fin > 0) ?? null;
+  const mx = MAG[magLang(lang)];
+  const dates = p as unknown as { published_at?: string | null; updated_at?: string | null };
+  const here = magPath(lang, slug);
+  const ld = [
+    orgLd(),
+    breadcrumbLd([{ name: "24/7 Coach", url: `/${lang}` }, { name: ml(lang, "title"), url: magPath(lang) }, { name: p.title, url: here }]),
+    magArticleLd({ url: here, headline: p.title, description: p.dek, lang: p.translated ? lang : SOURCE_LANG, published: dates.published_at, modified: dates.updated_at ?? dates.published_at, about: race ? eventId(race, lang) : undefined, section: ml(lang, p.kind), words: p.body_md.split(/\s+/).filter(Boolean).length, type: p.kind === "feature" ? "Article" : "NewsArticle" }),
+  ];
   return (
     <div className="ld">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
       <SiteNav lang={lang} t={t} active="magazine" altPaths={alt} />
       <main>
         <div className="ld-rhead"><div className="ld-wrap">
@@ -88,6 +113,9 @@ export default async function PostPage({ params }: Props) {
           ) : null}
           <div className="ld-cta">
             {p.data.race_seg ? <Link className="btn btn-primary" href={`${racesPath(lang)}/${p.data.race_seg}`}>{ml(lang, "race")}</Link> : null}
+            {edSame ? <Link className="btn btn-ghost" href={editionPath(lang, edSame.id)}>{mx.fullResults}: {editionLabel(edSame)}</Link> : null}
+            {edSame ? <Link className="btn btn-ghost" href={recapPath(lang === "it" ? "it" : "en", edSame.id)}>{mx.recap}</Link> : null}
+            {edLast ? <Link className="btn btn-ghost" href={editionPath(lang, edLast.id)}>{magFill(mx.prevRes, { race: editionLabel(edLast) })}</Link> : null}
             <Link className="btn btn-ghost" href={magPath(lang)}>{ml(lang, "back")}</Link>
           </div>
         </div></section>

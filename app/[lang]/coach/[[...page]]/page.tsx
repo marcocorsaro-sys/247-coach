@@ -2,16 +2,16 @@
 // Testi in lib/site/coach.ts (inglese e italiano); le altre lingue vanno all'inglese.
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { isAiCoachMode } from "@/lib/ai/mode";
 import { isLang, LANGS, LOCALE, OG_LOCALE, racesPath, type Lang } from "@/lib/i18n/config";
 import { fmt, getDict, tr } from "@/lib/i18n";
-import { breadcrumbLd, faqLd, orgLd } from "@/lib/site/jsonld";
+import { breadcrumbLd, coachAppLd, faqLd, orgLd } from "@/lib/site/jsonld";
 import { fmtDate, getRaceFacts, listRaces, racePath, raceTitle, type Race } from "@/lib/site/races";
 import { SiteFooter, SiteNav } from "@/components/site/SiteShell";
 import { CoachCta, SesBox, Thread, WeekGrid } from "@/components/site/CoachBits";
 import {
-  ADAPTS, COACH_PAGES, COACH_SLUG, EXAMPLE_RACE, HOW, HUB, META, PAGE_BLURB, PAGE_NAME, PERSONA, PRICE_EUR, PRICING, RACEPLAN, UI, WEEK,
+  ADAPTS, COACH_PAGES, COACH_SLUG, EXAMPLE_RACE, FREE_UNTIL, HOW, HUB, META, PAGE_BLURB, PAGE_NAME, PAID_FROM, PERSONA, PRICE_EUR, PRICING, RACEPLAN, SEO, UI, WEEK,
   coachPageFromSlug, coachPath, type CoachLang, type CoachPage,
 } from "@/lib/site/coach";
 
@@ -52,15 +52,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang, page } = await params;
   const r = resolve(lang, page);
   if (!r || "to" in r) return {};
-  const m = META[r.l][r.key];
-  const race = r.key === "week" ? await exampleRace(r.l) : null;
-  const lead = fmt(m.lead, { weeks: weeksTo(race?.race_date) ?? "" });
-  const title = `${m.h1a} ${m.h1b}`.replace(/\s+/g, " ");
+  // titolo e descrizione per chi cerca (SEO); il titolo a schermo resta quello di META
+  const { title, desc } = SEO[r.l][r.key];
   return {
-    title: `${title} · 24/7 Coach`,
-    description: lead,
+    title,
+    description: desc,
     alternates: { canonical: coachPath(r.l, r.key), languages: { en: coachPath("en", r.key), it: coachPath("it", r.key), "x-default": coachPath("en", r.key) } },
-    openGraph: { locale: OG_LOCALE[r.l], title, description: lead },
+    openGraph: { locale: OG_LOCALE[r.l], type: "website", title, description: desc, images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "24/7 Coach" }] },
+    twitter: { card: "summary_large_image", title, description: desc },
   };
 }
 
@@ -69,7 +68,8 @@ export default async function CoachPages({ params }: Props) {
   const { lang, page } = await params;
   const r = resolve(lang, page);
   if (!r) notFound();
-  if ("to" in r) redirect(r.to);
+  // lingue senza queste pagine e slug dell'altra lingua: redirect permanente (hreflang elenca solo en e it)
+  if ("to" in r) permanentRedirect(r.to);
   const { l, key } = r;
   const t = tr(await getDict(l));
   const ui = UI[l], m = META[l][key], p = PERSONA[l];
@@ -79,6 +79,9 @@ export default async function CoachPages({ params }: Props) {
   const lead = fmt(m.lead, { weeks: weeks ?? "" });
   const crumbs = [{ name: "24/7 Coach", url: `/${l}` }, { name: PAGE_NAME[l].hub, url: coachPath(l) }, ...(key === "hub" ? [] : [{ name: PAGE_NAME[l][key], url: coachPath(l, key) }])];
   const ld: unknown[] = [orgLd(), breadcrumbLd(crumbs)];
+  // il servizio con i prezzi veri (gratis fino al 31/12/2026, poi PRICE_EUR al mese): sulla pagina principale e su quella dei prezzi
+  if (key === "hub" || key === "pricing") ld.push(coachAppLd({ url: coachPath(l), name: "24/7 Coach", description: SEO[l].hub.desc, lang: l, price: PRICE_EUR, freeUntil: FREE_UNTIL, paidFrom: PAID_FROM, features: PRICING[l].incl }));
+  // domande e risposte: le stesse mostrate nella pagina dei prezzi
   if (key === "pricing") ld.push(faqLd(PRICING[l].faq));
   const others = COACH_PAGES.filter((k) => k !== "hub" && k !== key) as Exclude<CoachPage, "hub">[];
 

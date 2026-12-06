@@ -60,6 +60,10 @@ export const MAG: Record<"en" | "it", Txt> = {
     storyConvT: "The fastest and slowest courses", storyConvP: "Every race ordered by how the same athletes performed on different courses.",
     storyRankT: "The fastest athletes, country by country", storyRankP: "Best times on full-course editions and the athletes with the most finishes.",
     lead: "Results, winners and numbers from the races just finished, and what to expect from the ones coming up.", noNames: "Podium not available for this edition.",
+    qWho: "Who won {race}?", aWho2: " won the men's race in {tm} and ", aWho2b: " the women's race in {tw}.", aWho1: " won in {tm}.",
+    aFin: "{fin} athletes finished{dnf}.", aMed: " The median finish time was {med}{diff}.", aDnf: " out of {st} starters ({p}% did not finish)",
+    prevRes: "Results of the last edition: {race}", qMore: "Where are the full {race} results?", aMore1: "Every finisher with swim, bike and run splits, by gender and age group, is in the ", aMoreRes: "full results of {race}", aMore2: ". Course profile, weather and logistics are in the ", aMoreRace: "{name} race guide", aMore3: ".",
+    seoTitle: "IRONMAN and 70.3 race reports, results and previews", crumb: "Magazine",
   },
   it: {
     kicker: "Il weekend di gara", justRaced: "Appena corsa", latest: "Ultima gara in archivio", weekend: "Nelle ultime settimane", upcoming: "In arrivo", stories: "Dai dati", archive: "Tutte le anteprime",
@@ -73,6 +77,10 @@ export const MAG: Record<"en" | "it", Txt> = {
     storyConvT: "I percorsi più veloci e più lenti", storyConvP: "Tutte le gare ordinate da come sono andati gli stessi atleti su percorsi diversi.",
     storyRankT: "Gli atleti più veloci, paese per paese", storyRankP: "I migliori tempi sulle edizioni a percorso completo e chi ha finito più gare.",
     lead: "Risultati, vincitori e numeri delle gare appena concluse, e cosa aspettarsi da quelle in arrivo.", noNames: "Podio non disponibile per questa edizione.",
+    qWho: "Chi ha vinto {race}?", aWho2: " ha vinto la gara maschile in {tm} e ", aWho2b: " quella femminile in {tw}.", aWho1: " ha vinto in {tm}.",
+    aFin: "{fin} atleti al traguardo{dnf}.", aMed: " Il tempo mediano è stato {med}{diff}.", aDnf: " su {st} partiti (il {p}% si è ritirato)",
+    prevRes: "Risultati dell'ultima edizione: {race}", qMore: "Dove trovo la classifica completa di {race}?", aMore1: "Tutti gli arrivati con i tempi di nuoto, bici e corsa, per sesso e categoria, sono nella ", aMoreRes: "classifica completa di {race}", aMore2: ". Percorso, meteo e logistica sono nella ", aMoreRace: "guida a {name}", aMore3: ".",
+    seoTitle: "racconti di gara, risultati e anteprime IRONMAN e 70.3", crumb: "Magazine",
   },
 };
 export const magLang = (l: Lang | string): "en" | "it" => (l === "it" ? "it" : "en");

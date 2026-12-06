@@ -10,7 +10,7 @@ import { equivPath, rankPath } from "@/lib/site/career";
 import { MAG, ago, getRecap, isFresh, magFill, magLang, recapDek, recapHeadline, recapPath, recentEditions, type Recap } from "@/lib/site/magazineDesk";
 import { listPosts } from "@/lib/site/magazine-read";
 import { magPath, ml } from "@/lib/site/magazine-i18n";
-import { SITE, ORG_ID } from "@/lib/site/jsonld";
+import { SITE, breadcrumbLd, finishersLd, magArticleLd, orgLd } from "@/lib/site/jsonld";
 
 const dateStr = (d: string, lang: Lang, long = false) => new Date(`${d}T12:00:00Z`).toLocaleDateString(LOCALE[lang], { day: "numeric", month: long ? "long" : "short", year: long ? "numeric" : undefined, timeZone: "UTC" });
 const num = (v: number, lang: Lang) => v.toLocaleString(LOCALE[lang]);
@@ -50,8 +50,12 @@ export async function MagazineFront({ lang, t }: { lang: Lang; t: T }) {
   const upcoming = posts.filter((p) => p.kind === "preview" && (p.data.race_date ?? "") >= today).sort((p, q) => (p.data.race_date ?? "").localeCompare(q.data.race_date ?? ""));
   const older = posts.filter((p) => !upcoming.includes(p));
   const alt = Object.fromEntries(LANGS.map((k) => [k, magPath(k)]));
+  const ld = [orgLd(), breadcrumbLd([{ name: "24/7 Coach", url: `/${lang}` }, { name: ml(lang, "title"), url: magPath(lang) }]),
+    { "@context": "https://schema.org", "@type": "ItemList", "@id": `${SITE}${magPath(lang)}#recaps`, name: x.weekend, numberOfItems: recaps.length,
+      itemListElement: recaps.map((r, i) => ({ "@type": "ListItem", position: i + 1, name: recapHeadline(r, l), url: `${SITE}${recapPath(lang === "it" ? "it" : "en", r.e.id)}` })) }];
   return (
     <div className="ld">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
       <SiteNav lang={lang} t={t} active="magazine" altPaths={alt} />
       <main>
         <div className="ld-rhead ld-mag-mast"><div className="ld-wrap">
@@ -77,9 +81,9 @@ export async function MagazineFront({ lang, t }: { lang: Lang; t: T }) {
                 {lead.ig.length ? <IgEmbed urls={lead.ig.slice(0, 1)} /> : (
                   <div className="ld-mag-pod">
                     <p className="lab">{x.podium} · {x.men}</p>
-                    <ol>{lead.men.map((r, i) => <li key={i}><span>{flag(r.country)} {r.name ?? "–"}</span><b className="num">{hms(r.finish)}</b></li>)}</ol>
+                    <ol>{lead.men.map((r, i) => <li key={i}><span>{flag(r.country)} {r.slug ? <Link href={athletePath(lang, r.slug)}>{r.name}</Link> : r.name ?? "–"}</span><b className="num">{hms(r.finish)}</b></li>)}</ol>
                     <p className="lab" style={{ marginTop: 18 }}>{x.podium} · {x.women}</p>
-                    <ol>{lead.women.map((r, i) => <li key={i}><span>{flag(r.country)} {r.name ?? "–"}</span><b className="num">{hms(r.finish)}</b></li>)}</ol>
+                    <ol>{lead.women.map((r, i) => <li key={i}><span>{flag(r.country)} {r.slug ? <Link href={athletePath(lang, r.slug)}>{r.name}</Link> : r.name ?? "–"}</span><b className="num">{hms(r.finish)}</b></li>)}</ol>
                   </div>
                 )}
               </div>
@@ -162,11 +166,23 @@ export async function RecapPage({ lang, t, e }: { lang: Lang; t: T; e: Edition }
   const l = magLang(lang), x = MAG[l];
   const r = await getRecap(e, 5, true);
   const title = recapHeadline(r, l), dek = recapDek(r, l, LOCALE[lang]);
-  const url = `${SITE}${recapPath(lang, e.id)}`;
+  const here = recapPath(lang, e.id), url = `${SITE}${here}`;
+  const race = editionLabel(e), resultsHref = editionPath(lang, e.id), raceHref = e.slug ? `${racesPath(lang)}/${e.slug}` : null;
+  // il vincitore si dichiara solo se il primo arrivato ha ancora il nome (chi ha chiesto la rimozione resta anonimo)
+  const m = r.men[0]?.name ? r.men[0] : null, w = r.women[0]?.name ? r.women[0] : null, first = m ?? w;
+  const named = (a: RankRow) => (a.slug ? <Link href={athletePath(lang, a.slug)}>{a.name}</Link> : a.name);
+  const pct = (v: number) => Math.abs(v).toLocaleString(LOCALE[lang], { maximumFractionDigits: 1 });
+  const dnfTxt = e.st && r.dnfPct != null ? magFill(x.aDnf, { st: num(e.st, lang), p: r.dnfPct }) : "";
+  const diffTxt = r.diff == null || Math.abs(r.diff) < 1 ? "" : magFill(r.diff > 0 ? x.dekDiffSlow : x.dekDiffFast, { p: pct(r.diff) });
+  const top = [...r.men.slice(0, 3), ...r.women.slice(0, 3)].filter((a) => a.name && a.slug).map((a, i) => ({ name: a.name as string, url: athletePath(lang, a.slug as string), position: i + 1 }));
   const ld = [
-    { "@context": "https://schema.org", "@type": "NewsArticle", "@id": `${url}#article`, headline: title.slice(0, 110), description: dek, url, inLanguage: lang, datePublished: `${e.date}T20:00:00Z`, dateModified: `${e.date}T20:00:00Z`, author: { "@id": ORG_ID }, publisher: { "@id": ORG_ID }, about: { "@id": `${url}#event` } },
-    { "@context": "https://schema.org", "@type": "SportsEvent", "@id": `${url}#event`, name: editionLabel(e), sport: "Triathlon", startDate: e.date, endDate: e.date, eventStatus: "https://schema.org/EventScheduled", url: `${SITE}${editionPath(lang, e.id)}` },
-  ];
+    orgLd(),
+    breadcrumbLd([{ name: "24/7 Coach", url: `/${lang}` }, { name: ml(lang, "title"), url: magPath(lang) }, { name: race, url: here }]),
+    // senza datePublished: il racconto si compone dai risultati ufficiali e non ha un momento di pubblicazione registrato (la data della gara è nell'evento)
+    magArticleLd({ url: here, headline: title, description: dek, lang, about: `${url}#event`, section: x.recap, type: "Article" }),
+    { "@context": "https://schema.org", "@type": "SportsEvent", "@id": `${url}#event`, name: race, sport: "Triathlon", startDate: e.date, endDate: e.date, eventStatus: "https://schema.org/EventScheduled", url: `${SITE}${resultsHref}` },
+    finishersLd(here, `${race}: ${x.podium}`, top, `${url}#event`),
+  ].filter(Boolean);
   const alt = Object.fromEntries(LANGS.map((k) => [k, recapPath(k, e.id)]));
   return (
     <div className="ld">
@@ -188,9 +204,26 @@ export async function RecapPage({ lang, t, e }: { lang: Lang; t: T; e: Edition }
             <Podium rows={r.women} title={x.women} lang={lang} />
           </div>
           <div className="ld-cta">
-            <Link className="btn btn-primary" href={editionPath(lang, e.id)}>{x.fullResults}</Link>
-            {e.slug ? <Link className="btn btn-ghost" href={`${racesPath(lang)}/${e.slug}`}>{x.racePage}</Link> : null}
+            <Link className="btn btn-primary" href={resultsHref}>{x.fullResults}</Link>
+            {raceHref ? <Link className="btn btn-ghost" href={raceHref}>{x.racePage}</Link> : null}
           </div>
+        </div></section>
+
+        <section className="ld-sec"><div className="ld-wrap">
+          {first ? (
+            <>
+              <h2>{magFill(x.qWho, { race })}</h2>
+              <p className="ld-lead">
+                {named(first)}{m && w ? <>{magFill(x.aWho2, { tm: hms(m.finish) })}{named(w)}{magFill(x.aWho2b, { tw: hms(w.finish) })}</> : magFill(x.aWho1, { tm: hms(first.finish) })}{" "}
+                {magFill(x.aFin, { fin: num(e.fin, lang), dnf: dnfTxt })}{r.median ? magFill(x.aMed, { med: hms(r.median), diff: diffTxt }) : null}
+              </p>
+            </>
+          ) : null}
+          <h2 style={first ? { marginTop: 34 } : undefined}>{magFill(x.qMore, { race })}</h2>
+          <p className="ld-lead">
+            {x.aMore1}<Link href={resultsHref}>{magFill(x.aMoreRes, { race })}</Link>
+            {raceHref ? <>{x.aMore2}<Link href={raceHref}>{magFill(x.aMoreRace, { name: e.name })}</Link></> : null}{x.aMore3}
+          </p>
         </div></section>
 
         <section className="ld-sec"><div className="ld-wrap">
