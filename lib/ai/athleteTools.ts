@@ -375,7 +375,8 @@ export async function callTool(ctx: Ctx, name: string, args: Json): Promise<stri
       const sent: string[] = [], links: string[] = [], none: string[] = [], failed: string[] = [];
       for (const x of list) {
         const label = `${x.date} · ${DISC[x.discipline] ?? x.discipline}${x.title ? ` · ${x.title}` : ""}`;
-        const f = await buildSessionFit(admin as never, x.id, athleteId);
+        // sull'orologio servono solo nuoto, bici e corsa: palestra e altre voci restano nell'app
+        const f = ["swim", "bike", "run"].includes(x.discipline) ? await buildSessionFit(admin as never, x.id, athleteId) : null;
         if (!f) { none.push(label); continue; }
         if (chatId) {
           const ok = await tgSendDocument(chatId, f.bytes, `${x.date}_${f.filename}`, label);
@@ -386,7 +387,7 @@ export async function callTool(ctx: Ctx, name: string, args: Json): Promise<stri
         sent.length ? `File .FIT inviati in chat (${sent.length}):\n${sent.map((l) => `- ${l}`).join("\n")}` : "",
         links.length ? `File .FIT da scaricare (serve essere entrati nell'app):\n${links.map((l) => `- ${l}`).join("\n")}` : "",
         failed.length ? `Invio non riuscito per: ${failed.join("; ")}. Si possono scaricare dall'app, nella scheda della seduta.` : "",
-        none.length ? `Senza file perché senza passi strutturati (riposo o seduta a testo libero): ${none.join("; ")}.` : "",
+        none.length ? `Senza file (palestra, riposo o seduta a testo libero): ${none.join("; ")}.` : "",
         sent.length || links.length ? "COME CARICARLO SU GARMIN: collega l'orologio al computer con il cavo, copia il file .FIT nella cartella GARMIN/NewFiles e scollega; l'allenamento compare tra gli Allenamenti dell'orologio. Da telefono non si importa in Garmin Connect. Altri marchi: Coros e Wahoo importano il .FIT dalla loro app. Il formato .ZWO (Zwift) non è disponibile." : "",
       ].filter(Boolean).join("\n\n") || "Nessun file disponibile.";
     }
