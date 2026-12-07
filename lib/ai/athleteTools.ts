@@ -9,7 +9,8 @@ import { describeSteps, type StepLite } from "@/lib/training/describe";
 import type { Discipline, Fitness } from "@/lib/training/zones";
 import { weeklyReview } from "@/lib/ai/plan";
 import { handleCoachMessage } from "@/lib/ai/coachMessage";
-import { eveningMessage } from "@/lib/notify/athlete";
+import { eveningMessage, tgSendDocument } from "@/lib/notify/athlete";
+import { buildSessionFit } from "@/lib/server/sessionFit";
 import { athletePerformance } from "@/lib/server/raceHistory";
 import { freshReadiness, readinessText } from "@/lib/server/readiness";
 import { loadIntervalsConnection } from "@/lib/server/intervals";
@@ -129,6 +130,14 @@ export const TOOLS = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
   },
+  {
+    name: "send_workout_files",
+    title: "Manda i file degli allenamenti",
+    description:
+      "Sends the athlete the .FIT workout file(s) of planned sessions, to load manually on the watch. On Telegram the files arrive in the chat as documents; elsewhere it returns download links. Use it when the athlete asks for the workout file, or cannot get workouts on the watch through Intervals/Garmin. `when`: 'today', 'tomorrow', 'week' (rest of this week from today) or a date YYYY-MM-DD. Only sessions with structured steps have a file (rest days and free-text sessions do not). Format is .FIT only (no .ZWO).",
+    inputSchema: { type: "object", properties: { when: { type: "string", description: "today | tomorrow | week | YYYY-MM-DD. Default: today." } }, additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  },
 ] as const;
 
 // ----------------------------------------------------------------- helpers
@@ -234,7 +243,7 @@ export async function callTool(ctx: Ctx, name: string, args: Json): Promise<stri
         "PROSSIMI 7 GIORNI:",
         await planText(ctx, today, 1, false),
         "",
-        "COME FUNZIONA: la tabella viene rivista automaticamente ogni domenica sera in base agli allenamenti svolti e ai messaggi. L'atleta può scrivere al coach in qualsiasi momento (message_coach) o forzare una revisione subito (request_plan_review) o la sincronizzazione delle attività dell'orologio (sync_activities). Gli allenamenti arrivano sull'orologio tramite Intervals.icu e nel calendario personale. App: https://247coachai.com/atleta",
+        "COME FUNZIONA: la tabella viene rivista automaticamente ogni domenica sera in base agli allenamenti svolti e ai messaggi. L'atleta può scrivere al coach in qualsiasi momento (message_coach) o forzare una revisione subito (request_plan_review) o la sincronizzazione delle attività dell'orologio (sync_activities), e farsi mandare i file .FIT degli allenamenti (send_workout_files). Gli allenamenti arrivano sull'orologio tramite Intervals.icu e nel calendario personale. App: https://247coachai.com/atleta",
       ].filter((x) => x !== "").join("\n");
     }
     case "get_plan": {
@@ -338,6 +347,48 @@ export async function callTool(ctx: Ctx, name: string, args: Json): Promise<stri
         rows.length ? `Ultime attività in archivio:\n${rows.map(line).join("\n")}` : "Nessuna attività in archivio.",
         fresh.length ? "" : "Se manca un allenamento appena finito, non è ancora arrivato a Intervals.icu: l'orologio deve prima scaricare sulla sua app (Garmin Connect o simili), poi di solito bastano pochi minuti. Riprova dopo.",
       ].filter(Boolean).join("\n");
+    }
+    case "send_workout_files": {
+      const when = String(args.when ?? "today").trim().toLowerCase();
+      const rome = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(d);
+      const today = rome(new Date());
+      const plus = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+      const mondayOfIso = (iso: string) => plus(iso, -((new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7));
+      let from = today, to = today;
+      if (when === "tomorrow" || when === "domani") from = to = plus(today, 1);
+      else if (when === "week" || when === "settimana") to = plus(mondayOfIso(today), 6);
+      else if (/^\d{4}-\d{2}-\d{2}$/.test(when)) from = to = when;
+      const { data: wk } = await admin.from("training_weeks").select("id, week_start").eq("athlete_id", athleteId).eq("status", "published").gte("week_start", mondayOfIso(from)).lte("week_start", to);
+      const weeks = (wk ?? []) as { id: string; week_start: string }[];
+      if (!weeks.length) return `Nessuna tabella pubblicata tra ${from} e ${to}.`;
+      const { data: ss } = await admin.from("sessions").select("id, week_id, day_of_week, discipline, title, sort_order").in("week_id", weeks.map((w) => w.id)).order("sort_order");
+      const ws = new Map(weeks.map((w) => [w.id, w.week_start]));
+      const list = ((ss ?? []) as { id: string; week_id: string; day_of_week: number; discipline: string; title: string | null }[])
+        .map((x) => ({ ...x, date: plus(ws.get(x.week_id) as string, x.day_of_week) }))
+        .filter((x) => x.date >= from && x.date <= to)
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .slice(0, 10);
+      if (!list.length) return `Nessuna seduta in tabella ${from === to ? `il ${from}` : `tra ${from} e ${to}`}.`;
+      const { data: ap } = await admin.from("ai_athlete_profiles").select("telegram_chat_id").eq("athlete_id", athleteId).maybeSingle();
+      const chatId = (ap as { telegram_chat_id?: number | string | null } | null)?.telegram_chat_id ?? null;
+      const DISC: Record<string, string> = { swim: "Nuoto", bike: "Bici", run: "Corsa", athletics: "Forza" };
+      const sent: string[] = [], links: string[] = [], none: string[] = [], failed: string[] = [];
+      for (const x of list) {
+        const label = `${x.date} · ${DISC[x.discipline] ?? x.discipline}${x.title ? ` · ${x.title}` : ""}`;
+        const f = await buildSessionFit(admin as never, x.id, athleteId);
+        if (!f) { none.push(label); continue; }
+        if (chatId) {
+          const ok = await tgSendDocument(chatId, f.bytes, `${x.date}_${f.filename}`, label);
+          (ok ? sent : failed).push(label);
+        } else links.push(`${label}: https://247coachai.com/workout/${x.id}/export.fit`);
+      }
+      return [
+        sent.length ? `File .FIT inviati in chat (${sent.length}):\n${sent.map((l) => `- ${l}`).join("\n")}` : "",
+        links.length ? `File .FIT da scaricare (serve essere entrati nell'app):\n${links.map((l) => `- ${l}`).join("\n")}` : "",
+        failed.length ? `Invio non riuscito per: ${failed.join("; ")}. Si possono scaricare dall'app, nella scheda della seduta.` : "",
+        none.length ? `Senza file perché senza passi strutturati (riposo o seduta a testo libero): ${none.join("; ")}.` : "",
+        sent.length || links.length ? "COME CARICARLO SU GARMIN: collega l'orologio al computer con il cavo, copia il file .FIT nella cartella GARMIN/NewFiles e scollega; l'allenamento compare tra gli Allenamenti dell'orologio. Da telefono non si importa in Garmin Connect. Altri marchi: Coros e Wahoo importano il .FIT dalla loro app. Il formato .ZWO (Zwift) non è disponibile." : "",
+      ].filter(Boolean).join("\n\n") || "Nessun file disponibile.";
     }
     default:
       throw new Error(`Tool sconosciuto: ${name}`);

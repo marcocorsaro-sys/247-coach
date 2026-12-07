@@ -31,6 +31,18 @@ async function tgRaw(chatId: number | string, text: string): Promise<boolean> {
   return !!r?.ok;
 }
 
+/** Invio di un file (documento) su Telegram, con didascalia. Non manda copie al titolare. */
+export async function tgSendDocument(chatId: number | string, bytes: Uint8Array, filename: string, caption?: string): Promise<boolean> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return false;
+  const form = new FormData();
+  form.append("chat_id", String(chatId));
+  if (caption) form.append("caption", caption.slice(0, 1000));
+  form.append("document", new Blob([bytes as BlobPart], { type: "application/octet-stream" }), filename);
+  const r = await fetch(`https://api.telegram.org/bot${token}/sendDocument`, { method: "POST", body: form }).catch(() => null);
+  return !!r?.ok;
+}
+
 /** Atleti "sotto osservazione" (athlete_watch) per chat Telegram: ricevono copia al titolare. */
 async function watchedByChat(chatId: number | string): Promise<{ name: string; coach: string } | null> {
   try {

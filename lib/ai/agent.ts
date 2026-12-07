@@ -31,7 +31,7 @@ export function agentEnabled(athleteId: string): boolean {
 
 // Solo lettura, più message_coach perché ciò che l'atleta scriveva al coach da
 // Telegram (un dolore, un viaggio) deve continuare ad arrivargli.
-const FROM_MCP = ["coach_overview", "get_plan", "tomorrow_briefing", "get_activities", "race_projection", "coach_messages", "message_coach", "sync_activities"];
+const FROM_MCP = ["coach_overview", "get_plan", "tomorrow_briefing", "get_activities", "race_projection", "coach_messages", "message_coach", "sync_activities", "send_workout_files"];
 
 const EXTRA_TOOLS = [
   {
@@ -98,6 +98,7 @@ function system(ctx: Ctx, tz: string): string {
     "Stile Telegram: breve, diretto, tono amichevole da coach, in italiano. Testo semplice: niente markdown, niente tabelle, niente titoli; al massimo elenchi con il trattino e qualche emoji. Mai più di 12-15 righe, salvo che ti chieda il dettaglio di un allenamento.",
     "Per le date relative (oggi, domani, sabato) calcola il giorno esatto dalla data di adesso. Se la richiesta è ambigua scegli l'interpretazione più probabile e dilla in poche parole.",
     "message_coach inoltra un messaggio al coach, che può cambiare la tabella da domani: usalo SOLO se l'atleta riferisce qualcosa che il piano deve sapere (dolore, malattia, viaggio, allenamento extra, cambio di disponibilità) o chiede esplicitamente di cambiare il piano, con le sue parole. Per le semplici domande non usarlo. Dopo averlo usato dì chiaramente cosa ha deciso il coach.",
+    "send_workout_files manda in questa chat i file .FIT degli allenamenti (oggi, domani, la settimana o una data): usalo quando l'atleta chiede i file o non riesce ad avere gli allenamenti sull'orologio, poi spiegagli in due righe come caricarli. NON dire più che i file non si possono mandare.",
     "sync_activities scarica subito le ultime attività dall'orologio (via Intervals): usalo quando l'atleta chiede di sincronizzare o dice che manca un allenamento appena fatto, poi digli cosa è arrivato.",
     "Non puoi cambiare impostazioni, località meteo, notifiche o gare: si fa nell'app. Non dare consigli medici: per dolori o sintomi rimanda a un professionista.",
   ].join("\n");
