@@ -13,6 +13,7 @@
 
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { opsAuthorized } from "@/lib/server/opsAuth";
 import {
   cleanupIntervalsDuplicates,
   pushAllPublishedWeeksFromNow,
@@ -23,7 +24,8 @@ export const maxDuration = 300;
 export async function GET(req: Request): Promise<NextResponse> {
   const url = new URL(req.url);
   const secret = process.env.CRON_SECRET;
-  if (!secret || url.searchParams.get("secret") !== secret) {
+  // con il CRON_SECRET, oppure con il token ops (sempre per un solo atleta)
+  if (!(secret && url.searchParams.get("secret") === secret) && !(await opsAuthorized(req))) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
   const athleteId = url.searchParams.get("athlete_id");

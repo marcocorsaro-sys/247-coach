@@ -24,6 +24,7 @@ import { AI_COACH_ID } from "@/lib/ai/mode";
 import { addDays, mondayOf, toISODate, weekLabel } from "@/lib/training/weeks";
 import { loadIntervalsConnection } from "@/lib/server/intervals";
 import { syncIcuActivities } from "@/lib/server/icuSync";
+import { pushAllPublishedWeeksFromNow } from "@/lib/server/icuPush";
 import { computeForm, formText } from "@/lib/ai/fitness";
 import { listRoutes, rebuildRouteCatalog, routesText, syncTracks } from "@/lib/server/routes";
 
@@ -725,6 +726,7 @@ export async function generateInitialPlan(
   await markStart(admin, athleteId);
   try {
     const res = await generateInitialPlanInner(admin, athleteId, opts.feedback);
+    if (res.ok) await pushPlanToWatch(athleteId);
     if (res.ok && opts.notify !== false) await notifyPlanUpdated(athleteId, { reason: opts.feedback }).catch(() => null);
     return res;
   } catch (e) {
@@ -916,7 +918,27 @@ async function weekActivitiesText(
  * la settimana successiva e genera la settimana successiva.
  * `opts.note`: messaggio del forced refresh (desideri/disponibilità).
  */
-export async function weeklyReview(
+/**
+ * Manda a Intervals (e da lì all'orologio) le settimane pubblicate da oggi in avanti.
+ * Va fatto dopo ogni tabella scritta dal coach AI: senza, il calendario dell'atleta resta
+ * vuoto finché non apre l'app. Non fa nulla per le tabelle ombra e per chi ha l'invio spento.
+ */
+async function pushPlanToWatch(athleteId: string): Promise<void> {
+  try {
+    const r = await pushAllPublishedWeeksFromNow(createAdminClient() as never, athleteId);
+    console.log("[plan] invio a Intervals", athleteId.slice(0, 8), JSON.stringify(r).slice(0, 200));
+  } catch (e) {
+    console.error("[plan] invio a Intervals fallito", athleteId.slice(0, 8), (e as Error).message);
+  }
+}
+
+export async function weeklyReview(athleteId: string, opts: { note?: string } = {}): Promise<PlanRunResult> {
+  const res = await weeklyReviewRun(athleteId, opts);
+  if (res.ok) await pushPlanToWatch(athleteId);
+  return res;
+}
+
+async function weeklyReviewRun(
   athleteId: string,
   opts: { note?: string } = {},
 ): Promise<PlanRunResult> {
