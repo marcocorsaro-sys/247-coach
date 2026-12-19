@@ -151,6 +151,14 @@ const en: Record<string, string> = {
   "Mai sincronizzato — premi “Sincronizza attività”.": "Never synced — press “Sync activities”.",
   "Connesso": "Connected",
   "Sincronizza attività": "Sync activities",
+  "File caricato su Intervals.icu: l'attività è nel tuo archivio e il coach la vede.": "File uploaded to Intervals.icu: the activity is in your archive and your coach can see it.",
+  "Questa attività era già su Intervals.icu: nessun doppione.": "This activity was already on Intervals.icu: nothing duplicated.",
+  "Serve il file dell'attività: .fit, .tcx, .gpx o .zip, fino a 4 MB.": "We need the activity file: .fit, .tcx, .gpx or .zip, up to 4 MB.",
+  "Intervals.icu non riesce a leggere questo file: usa il file originale dell'attività (.fit).": "Intervals.icu can't read this file: use the original activity file (.fit).",
+  "Caricamento non riuscito: riprova tra qualche minuto.": "Upload failed: try again in a few minutes.",
+  "Carica un file .fit": "Upload a .fit file",
+  "Un allenamento non arriva da solo (Zwift, Garmin)? Carica qui il file dell'attività: lo mandiamo noi a Intervals.icu e il coach lo vede subito. Puoi anche mandarlo al coach su Telegram come file.": "A workout doesn't show up by itself (Zwift, Garmin)? Upload the activity file here: we send it to Intervals.icu and your coach sees it right away. You can also send it to your coach on Telegram as a file.",
+  "Carica su Intervals": "Upload to Intervals",
 
   // Calendario gare
   "// CALENDARIO": "// CALENDAR",

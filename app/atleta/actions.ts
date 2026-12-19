@@ -14,6 +14,7 @@ import { rebuildRouteCatalog, syncTracks } from "@/lib/server/routes";
 import { profilePhotoUrl, verifyIntervals } from "@/lib/intervals/api";
 import { loadIntervalsConnection } from "@/lib/server/intervals";
 import { syncIcuActivities } from "@/lib/server/icuSync";
+import { uploadAthleteActivity } from "@/lib/server/activityUpload";
 import { removePushedPlanned, pushAllPublishedWeeksFromNow } from "@/lib/server/icuPush";
 import { resolveViewAs } from "@/lib/server/viewAs";
 import { fileToText, summarizeReferencePlan } from "@/lib/server/referencePlan";
@@ -114,6 +115,21 @@ export async function syncMyIcuActivities() {
   revalidatePath("/atleta");
   if (res.ok) redirect(`/atleta?icu=synced&n=${res.imported}#dispositivi`);
   redirect(`/atleta?icu=syncerr&d=${encodeURIComponent((res.detail ?? "").slice(0, 200))}#dispositivi`);
+}
+
+/** Carica su Intervals.icu il file di un'attività svolta (.fit, .tcx, .gpx, .zip) e sincronizza. */
+export async function uploadMyActivityFile(formData: FormData) {
+  const { supabase, user, athleteId } = await me();
+  if (!user) redirect("/login");
+  const file = formData.get("file");
+  if (!(file instanceof File) || !file.size) redirect("/atleta?icu=upformat#dispositivi");
+  const f = file as File;
+  const res = await uploadAthleteActivity(supabase as never, athleteId!, new Uint8Array(await f.arrayBuffer()), f.name);
+  revalidatePath("/atleta");
+  if (res.ok) redirect(`/atleta?icu=${res.created ? "uploaded" : "updup"}#dispositivi`);
+  if (res.reason === "noconn") redirect("/atleta?icu=noconn#dispositivi");
+  if (res.reason === "format" || res.reason === "size") redirect("/atleta?icu=upformat#dispositivi");
+  redirect(`/atleta?icu=${res.reason === "rejected" ? "uprejected" : "uperr"}#dispositivi`);
 }
 
 // --- dialogo col coach AI (solo 24/7 Coach) ----------------------------------

@@ -60,6 +60,7 @@ import {
   deleteMetric,
   saveMyIntervalsConnection,
   syncMyIcuActivities,
+  uploadMyActivityFile,
 } from "./actions";
 
 // La action "Scrivi al tuo coach" rivede il piano in background (after):
@@ -462,6 +463,11 @@ export async function AthleteOverviewView({ searchParams }: PageProps, view: Ath
       text: t("Invio all'orologio disattivato: rimossi {n} allenamenti pianificati da Intervals — spariranno da Garmin al prossimo sync.", { n: icuN ?? "0" }),
     },
     syncerr: { ok: false, text: t("Sincronizzazione fallita: {d}", { d: icuD ?? t("errore") }) },
+    uploaded: { ok: true, text: t("File caricato su Intervals.icu: l'attività è nel tuo archivio e il coach la vede.") },
+    updup: { ok: true, text: t("Questa attività era già su Intervals.icu: nessun doppione.") },
+    upformat: { ok: false, text: t("Serve il file dell'attività: .fit, .tcx, .gpx o .zip, fino a 4 MB.") },
+    uprejected: { ok: false, text: t("Intervals.icu non riesce a leggere questo file: usa il file originale dell'attività (.fit).") },
+    uperr: { ok: false, text: t("Caricamento non riuscito: riprova tra qualche minuto.") },
   };
   const icuNotice = icuParam ? ICU_NOTICE[icuParam] ?? null : null;
 
@@ -1100,6 +1106,18 @@ export async function AthleteOverviewView({ searchParams }: PageProps, view: Ath
                 </button>
               </form>
             </div>
+            {ai ? (
+              <form action={uploadMyActivityFile} style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line, rgba(255,255,255,.12))" }}>
+                <strong>{t("Carica un file .fit")}</strong>
+                <div style={{ color: "var(--text-2)", fontSize: ".82rem", margin: "4px 0 10px" }}>
+                  {t("Un allenamento non arriva da solo (Zwift, Garmin)? Carica qui il file dell'attività: lo mandiamo noi a Intervals.icu e il coach lo vede subito. Puoi anche mandarlo al coach su Telegram come file.")}
+                </div>
+                <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                  <input type="file" name="file" required accept=".fit,.tcx,.gpx,.zip,.gz" style={{ flex: 1, minWidth: 0, fontSize: ".85rem" }} />
+                  <button className="btn btn-sm" type="submit">⬆ {t("Carica su Intervals")}</button>
+                </div>
+              </form>
+            ) : null}
           </div>
 
           <div style={{ marginTop: 12 }}>

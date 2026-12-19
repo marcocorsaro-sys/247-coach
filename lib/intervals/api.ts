@@ -100,6 +100,38 @@ export async function listActivities(
   }
 }
 
+/**
+ * Carica su Intervals il file di un'attività SVOLTA (fit, tcx, gpx, oppure zip
+ * o gz degli stessi), come farebbe l'atleta da intervals.icu → Upload.
+ * Intervals non crea doppioni (confronta l'hash del file): 201 se ha creato
+ * almeno un'attività, 200 se c'era già. `ids` = attività toccate dal file.
+ */
+export async function uploadActivityFile(
+  conn: IntervalsConn,
+  bytes: Uint8Array,
+  filename: string,
+): Promise<IntervalsResult & { ids: string[]; created: boolean }> {
+  if (!conn.api_key?.trim()) return { ok: false, status: 0, detail: "API key mancante", ids: [], created: false };
+  try {
+    const form = new FormData();
+    form.append("file", new Blob([bytes as BlobPart], { type: "application/octet-stream" }), filename);
+    const res = await fetch(`${BASE}/athlete/${athleteId(conn)}/activities`, {
+      method: "POST",
+      headers: { Authorization: authHeader(conn.api_key) },
+      body: form,
+    });
+    if (!res.ok) return { ok: false, status: res.status, detail: await res.text(), ids: [], created: false };
+    const data = (await res.json().catch(() => null)) as unknown;
+    // Risposta: { id, activities: [{ id }] } oppure direttamente un array di { id }.
+    const d = data as { id?: unknown; activities?: { id?: unknown }[] } | { id?: unknown }[] | null;
+    const list = Array.isArray(d) ? d : d?.activities?.length ? d.activities : d?.id != null ? [{ id: d.id }] : [];
+    const ids = list.map((a) => (a?.id != null ? String(a.id) : "")).filter(Boolean);
+    return { ok: true, status: res.status, data, ids, created: res.status === 201 };
+  } catch (e) {
+    return { ok: false, status: 0, detail: (e as Error).message, ids: [], created: false };
+  }
+}
+
 /** Evento del calendario Intervals come tornato dall'API (campi che ci servono). */
 export interface IntervalsCalendarEvent {
   id: number;

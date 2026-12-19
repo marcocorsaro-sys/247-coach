@@ -8,6 +8,7 @@ import { coachName, handleCoachMessage } from "@/lib/ai/coachMessage";
 import { eveningMessage, tgSend, todayMessage } from "@/lib/notify/athlete";
 import { loadReadiness } from "@/lib/server/readiness";
 import { agentEnabled, runAgent } from "@/lib/ai/agent";
+import { ACTIVITY_FILE_MAX, ACTIVITY_FILE_RE, describeUploaded, uploadAthleteActivity } from "@/lib/server/activityUpload";
 
 export const maxDuration = 300;
 
@@ -53,7 +54,7 @@ export async function POST(req: Request) {
   if (!secret || req.headers.get("x-telegram-bot-api-secret-token") !== secret) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }
-  const upd = (await req.json().catch(() => null)) as { message?: { chat?: { id: number; first_name?: string; username?: string }; from?: { language_code?: string }; text?: string } } | null;
+  const upd = (await req.json().catch(() => null)) as { message?: { chat?: { id: number; first_name?: string; username?: string }; from?: { language_code?: string }; text?: string; caption?: string; document?: { file_id: string; file_name?: string; file_size?: number } } } | null;
   const msg = upd?.message;
   const chatId = msg?.chat?.id;
   if (!chatId) return NextResponse.json({ ok: true });
@@ -86,6 +87,74 @@ export async function POST(req: Request) {
   // 2) Chat già collegata a un atleta: comandi o messaggio al coach.
   const { data: linked } = await admin.from("ai_athlete_profiles").select("athlete_id").eq("telegram_chat_id" as never, chatId).maybeSingle();
   const athleteId = (linked as { athlete_id?: string } | null)?.athlete_id;
+
+  // 2a) L'atleta manda un file di attività (.fit, .tcx, .gpx, anche .zip/.gz): il coach
+  // lo carica su Intervals.icu al posto suo e sincronizza. Serve quando l'attività non
+  // arriva da sola (Zwift o Garmin non collegati a Intervals, collegamento caduto).
+  const doc = msg?.document;
+  if (athleteId && doc) {
+    const fileName = doc.file_name ?? "attivita.fit";
+    const caption = (msg?.caption ?? "").trim();
+    after(async () => {
+      const token = process.env.TELEGRAM_BOT_TOKEN;
+      let outcome = "";
+      try {
+        if (!ACTIVITY_FILE_RE.test(fileName)) {
+          outcome = "formato non valido";
+          await send(chatId, en
+            ? "I can load a workout file to Intervals for you, but I need the activity file: .fit (or .tcx, .gpx, also zipped). Send it here as a file."
+            : "Posso caricare io l'allenamento su Intervals, ma mi serve il file dell'attività: .fit (oppure .tcx, .gpx, anche dentro uno .zip). Mandamelo qui come file.");
+          return;
+        }
+        if ((doc.file_size ?? 0) > ACTIVITY_FILE_MAX) {
+          outcome = "file troppo grande";
+          await send(chatId, en ? "This file is too big for me (max 20 MB). Send the single activity's .fit file." : "Questo file è troppo grande (massimo 20 MB). Mandami il .fit della singola attività.");
+          return;
+        }
+        await fetch(`https://api.telegram.org/bot${token}/sendChatAction`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: chatId, action: "upload_document" }) }).catch(() => {});
+        const meta = (await (await fetch(`https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(doc.file_id)}`)).json().catch(() => null)) as { result?: { file_path?: string } } | null;
+        const path = meta?.result?.file_path;
+        const fileRes = path ? await fetch(`https://api.telegram.org/file/bot${token}/${path}`) : null;
+        if (!fileRes?.ok) throw new Error("download da Telegram non riuscito");
+        const bytes = new Uint8Array(await fileRes.arrayBuffer());
+        const r = await uploadAthleteActivity(admin as never, athleteId, bytes, fileName);
+        if (r.ok) {
+          const lines = r.activities.map((a) => `• ${describeUploaded(a, en)}`).join("\n");
+          outcome = `${r.created ? "caricato" : "già presente"} su Intervals${lines ? `\n${lines}` : ""}`;
+          const head = r.created
+            ? (en ? "✅ Done: I've uploaded it to Intervals.icu for you." : "✅ Fatto: l'ho caricato io su Intervals.icu.")
+            : (en ? "This activity was already on Intervals.icu: nothing duplicated." : "Questa attività era già su Intervals.icu: nessun doppione.");
+          const tail = lines
+            ? (en ? "Now I can see it too: I'll look at it and write you my comment." : "Adesso la vedo anch'io: la guardo e ti scrivo il mio commento.")
+            : (en ? "Intervals is still processing it: I'll see it at the next sync." : "Intervals la sta ancora elaborando: la vedo al prossimo sync.");
+          await tgSend(chatId, [head, lines.replace(/&/g, "&amp;").replace(/</g, "&lt;"), tail].filter(Boolean).join("\n\n"));
+          // Se insieme al file ha scritto qualcosa, quel messaggio va al coach come sempre.
+          if (caption.length > 1) {
+            const cr = await handleCoachMessage(athleteId, caption.slice(0, 4000), "telegram").catch(() => null);
+            if (cr) await tgSend(chatId, cr.reply.replace(/&/g, "&amp;").replace(/</g, "&lt;"));
+          }
+        } else {
+          outcome = `non caricato (${r.reason}${r.detail ? `: ${r.detail}` : ""})`;
+          const why: Record<typeof r.reason, [string, string]> = {
+            format: ["Mi serve il file dell'attività: .fit (oppure .tcx, .gpx, anche dentro uno .zip).", "I need the activity file: .fit (or .tcx, .gpx, also zipped)."],
+            size: ["Il file è vuoto o troppo grande (massimo 20 MB).", "The file is empty or too big (max 20 MB)."],
+            noconn: [`Per caricarlo devo avere il tuo Intervals.icu collegato: fallo qui → ${APP}/atleta#dispositivi e poi rimandami il file.`, `To upload it I need your Intervals.icu connected: do it here → ${APP}/atleta#dispositivi then send me the file again.`],
+            rejected: ["Intervals non riesce a leggere questo file: controlla che sia il file originale dell'attività (.fit) e rimandamelo.", "Intervals can't read this file: check it is the original activity file (.fit) and send it again."],
+            error: ["Non sono riuscito a caricarlo su Intervals adesso: riprova tra qualche minuto, intanto avviso il team.", "I couldn't upload it to Intervals right now: try again in a few minutes, I'm telling the team meanwhile."],
+          };
+          await send(chatId, why[r.reason][en ? 1 : 0]);
+        }
+      } catch (e) {
+        outcome = `errore: ${(e as Error).message}`;
+        console.error("[telegram-upload]", (e as Error).message);
+        await send(chatId, en ? "I couldn't upload it right now: try again in a few minutes." : "Non sono riuscito a caricarlo adesso: riprova tra qualche minuto.");
+      } finally {
+        if (owner && String(chatId) !== owner) await tgSend(Number(owner), `📎 ${who || chatId} → coach: file ${fileName.replace(/</g, "&lt;")} → ${outcome.replace(/</g, "&lt;")}`.slice(0, 3500));
+      }
+    });
+    return NextResponse.json({ ok: true });
+  }
+
   if (athleteId && text) {
     if (/^\/(domani|tomorrow)/i.test(text)) {
       const m = await eveningMessage(athleteId);
