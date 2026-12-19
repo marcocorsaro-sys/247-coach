@@ -64,6 +64,10 @@
     {
       "path": "/api/site/indexnow?hours=26",
       "schedule": "50 3 * * *"
+    },
+    {
+      "path": "/api/site/gsc",
+      "schedule": "10 4 * * *"
     }
   ]
 }
