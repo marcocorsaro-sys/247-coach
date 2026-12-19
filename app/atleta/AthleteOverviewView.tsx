@@ -466,7 +466,7 @@ export async function AthleteOverviewView({ searchParams }: PageProps, view: Ath
     uploaded: { ok: true, text: t("File caricato su Intervals.icu: l'attività è nel tuo archivio e il coach la vede.") },
     updup: { ok: true, text: t("Questa attività era già su Intervals.icu: nessun doppione.") },
     upformat: { ok: false, text: t("Serve il file dell'attività: .fit, .tcx, .gpx o .zip, fino a 4 MB.") },
-    uprejected: { ok: false, text: t("Intervals.icu non riesce a leggere questo file. Prova con l'export TCX da connect.garmin.com (attività → ingranaggio → Esporta in TCX).") },
+    uprejected: { ok: false, text: t("Intervals.icu non riesce a leggere questo file. Prova con lo .zip di connect.garmin.com (attività → ingranaggio → Esporta originale).") },
     uperr: { ok: false, text: t("Caricamento non riuscito: riprova tra qualche minuto.") },
   };
   const icuNotice = icuParam ? ICU_NOTICE[icuParam] ?? null : null;
