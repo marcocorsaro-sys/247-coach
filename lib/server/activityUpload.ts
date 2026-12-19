@@ -9,6 +9,7 @@
 import { uploadActivityFile } from "@/lib/intervals/api";
 import { loadIntervalsConnection } from "@/lib/server/intervals";
 import { syncIcuActivities } from "@/lib/server/icuSync";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 type Db = { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -30,8 +31,19 @@ export async function uploadAthleteActivity(db: Db, athleteId: string, bytes: Ui
 
   const up = await uploadActivityFile({ intervals_athlete_id: conn.intervals_athlete_id, api_key: conn.api_key }, bytes, name);
   if (!up.ok) {
+    const rejected = up.status >= 400 && up.status < 500 && up.status !== 401 && up.status !== 403;
+    // File rifiutato da Intervals: ne teniamo copia in uno spazio privato (solo service
+    // role) per capire cosa non va. Se il salvataggio fallisce si va avanti lo stesso.
+    if (rejected) {
+      try {
+        const key = `${athleteId}/${new Date().toISOString().replace(/[:.]/g, "-")}_${name.replace(/\s+/g, "_")}`;
+        await createAdminClient().storage.from("rejected-activities").upload(key, bytes, { contentType: "application/octet-stream", upsert: true });
+      } catch (e) {
+        console.error("[activity-upload] copia del file rifiutato non salvata", (e as Error).message);
+      }
+    }
     // 4xx = file non leggibile da Intervals (non è un'attività, file rovinato); il resto è un guasto.
-    return { ok: false, reason: up.status >= 400 && up.status < 500 && up.status !== 401 && up.status !== 403 ? "rejected" : "error", detail: `HTTP ${up.status}: ${(up.detail ?? "").slice(0, 200)}` };
+    return { ok: false, reason: rejected ? "rejected" : "error", detail: `${bytes.length} byte · HTTP ${up.status}: ${(up.detail ?? "").slice(0, 200)}` };
   }
 
   // Intervals elabora il file in pochi secondi: sincronizziamo finché l'attività compare.
