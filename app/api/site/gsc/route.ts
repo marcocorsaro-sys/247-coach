@@ -2,7 +2,8 @@
 //   GET                          giro giornaliero: ultimi 10 giorni di rendimento (i dati definitivi arrivano
 //                                con 2-3 giorni di ritardo, quindi i giorni recenti vengono riscritti),
 //                                sitemap, e lo stato di indicizzazione di 150 indirizzi
-//   GET ?token=…&days=480        recupero dello storico (Google tiene 16 mesi)
+//   GET ?token=…&days=480        recupero dello storico (Google tiene 16 mesi); il primo giro, a tabella
+//                                vuota, lo fa da solo
 //   &inspect=300                 quanti indirizzi ispezionare (0 = nessuno; il limite di Google è 2.000 al giorno)
 //   &only=perf|sitemaps|inspect  una sola parte
 //   &url=/it/…                   ispeziona solo questi indirizzi (ripetibile)
@@ -95,11 +96,16 @@ export async function GET(req: Request) {
   if (!gscConfigured()) return NextResponse.json({ ok: false, error: "GSC_SERVICE_ACCOUNT_JSON mancante" }, { status: 503 });
   const u = new URL(req.url), t0 = Date.now(), deadline = t0 + BUDGET_MS;
   const dry = u.searchParams.get("dry") === "1", only = u.searchParams.get("only");
-  const days = Math.min(500, Math.max(1, Number(u.searchParams.get("days") ?? 10) || 10));
+  const db = createAdminClient();
+  // Primo giro (tabella vuota): si recupera da solo tutto lo storico che Google tiene, 16 mesi.
+  let days = Math.min(500, Math.max(1, Number(u.searchParams.get("days") ?? 10) || 10));
+  if (!u.searchParams.get("days")) {
+    const { count } = await db.from("gsc_site_daily").select("day", { count: "exact", head: true });
+    if (!count) days = 480;
+  }
   const nInspect = Math.min(1500, Math.max(0, Number(u.searchParams.get("inspect") ?? 150) || 0));
   const one = u.searchParams.getAll("url").map((p) => (p.startsWith("http") ? p : `${SITE_BASE}${p.startsWith("/") ? p : `/${p}`}`)).filter((x) => x.startsWith(SITE_BASE));
-  const db = createAdminClient();
-  const out: Record<string, unknown> = { site: gscSite(), dry };
+  const out: Record<string, unknown> = { site: gscSite(), dry, days };
   const errors: string[] = [];
   const step = async (name: string, on: boolean, fn: () => Promise<unknown>) => {
     if (!on) return;
