@@ -12,12 +12,26 @@ export const gscSite = () => process.env.GSC_SITE_URL || "sc-domain:247coachai.c
 
 export function gscConfigured(): boolean { return !!process.env.GSC_SERVICE_ACCOUNT_JSON; }
 
+// Il valore incollato su Vercel può arrivare sporco (virgolette attorno, testo prima o dopo, base64):
+// si prende ciò che sta tra la prima { e l'ultima }. Se non è una chiave valida, l'errore dice com'è
+// fatto il valore (mai il contenuto) così si capisce cosa è stato incollato.
 function serviceAccount(): Sa {
   const raw = (process.env.GSC_SERVICE_ACCOUNT_JSON ?? "").trim();
   if (!raw) throw new Error("GSC_SERVICE_ACCOUNT_JSON mancante");
-  const json = raw.startsWith("{") ? raw : Buffer.from(raw, "base64").toString("utf8");
-  const sa = JSON.parse(json) as Sa;
-  if (!sa.client_email || !sa.private_key) throw new Error("GSC_SERVICE_ACCOUNT_JSON non è la chiave di un service account");
+  const shape = (t: string) => `lunghezza ${t.length}, inizia con ${/^[{]/.test(t) ? "{" : /^["']/.test(t) ? "virgolette" : /^-----BEGIN/.test(t) ? "BEGIN (solo la chiave privata)" : /^[{]?\\rtf/.test(t) ? "rtf" : /@/.test(t.slice(0, 80)) ? "un'email" : "altro"}, rtf ${t.includes("\\rtf")}, private_key ${t.includes("private_key")}, client_email ${t.includes("client_email")}`;
+  let text = raw;
+  if (!text.includes("{") && /^[A-Za-z0-9+/=_\-\s]+$/.test(text)) text = Buffer.from(text, "base64").toString("utf8");
+  const i = text.indexOf("{"), j = text.lastIndexOf("}");
+  let sa: Sa | null = null;
+  if (i >= 0 && j > i) {
+    const body = text.slice(i, j + 1);
+    try { sa = JSON.parse(body) as Sa; } catch {
+      // JSON rovinato dall'incolla (a capo veri dentro la chiave): si leggono i due campi che servono.
+      const email = body.match(/"client_email"\s*:\s*"([^"]+)"/)?.[1], key = body.match(/"private_key"\s*:\s*"([^"]+)"/)?.[1];
+      if (email && key) sa = { client_email: email, private_key: key, token_uri: body.match(/"token_uri"\s*:\s*"([^"]+)"/)?.[1] };
+    }
+  }
+  if (!sa || !sa.client_email || !sa.private_key) throw new Error(`GSC_SERVICE_ACCOUNT_JSON non è il JSON della chiave di un service account (${shape(raw)})`);
   return { ...sa, private_key: sa.private_key.replace(/\\n/g, "\n") };
 }
 
