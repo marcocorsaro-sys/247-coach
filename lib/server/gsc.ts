@@ -3,6 +3,7 @@
 // GSC_SITE_URL (la proprietà: "sc-domain:247coachai.com" o "https://247coachai.com/").
 // L'indirizzo email del service account va aggiunto come utente della proprietà in Search Console.
 import { createSign } from "node:crypto";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 type Sa = { client_email: string; private_key: string; token_uri?: string };
 const SCOPE = "https://www.googleapis.com/auth/webmasters.readonly";
@@ -19,7 +20,11 @@ export async function gscSite(): Promise<string> {
   const j = await gscFetch<{ siteEntry?: { siteUrl: string; permissionLevel?: string }[] }>("https://www.googleapis.com/webmasters/v3/sites");
   const mine = (j.siteEntry ?? []).filter((e) => e.permissionLevel !== "siteUnverifiedUser" && (e.siteUrl === `sc-domain:${HOST}` || new RegExp(`^https?://(www\\.)?${HOST.replace(".", "\\.")}/$`).test(e.siteUrl)));
   const pick = mine.find((e) => e.siteUrl.startsWith("sc-domain:")) ?? mine.find((e) => e.siteUrl.startsWith("https://") && !e.siteUrl.includes("www.")) ?? mine[0];
-  if (!pick) throw new Error(`il service account ${serviceAccount().client_email} non vede la proprietà ${HOST} in Search Console (proprietà visibili: ${(j.siteEntry ?? []).map((e) => `${e.siteUrl} [${e.permissionLevel}]`).join(", ") || "nessuna"}): va aggiunto come utente della proprietà`);
+  if (!pick) {
+    try { return (site = await selfVerify()); } catch (e) {
+      throw new Error(`il service account ${serviceAccount().client_email} non vede la proprietà ${HOST} (visibili: ${(j.siteEntry ?? []).map((x) => `${x.siteUrl} [${x.permissionLevel}]`).join(", ") || "nessuna"}) e la verifica automatica non è riuscita: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
   return (site = pick.siteUrl);
 }
 
@@ -52,30 +57,48 @@ function serviceAccount(): Sa {
   return { client_email: email.trim(), private_key: key, token_uri: uri && /^https:\/\/[a-z0-9.]*googleapis\.com\//.test(uri) ? uri : undefined };
 }
 
-let cached: { token: string; exp: number } | null = null;
+const cached = new Map<string, { token: string; exp: number }>();
 
-export async function gscToken(): Promise<string> {
+export async function gscToken(scope = SCOPE): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
-  if (cached && cached.exp - 60 > now) return cached.token;
+  const hit = cached.get(scope);
+  if (hit && hit.exp - 60 > now) return hit.token;
   const sa = serviceAccount();
   const aud = sa.token_uri || "https://oauth2.googleapis.com/token";
-  const unsigned = `${b64u(JSON.stringify({ alg: "RS256", typ: "JWT" }))}.${b64u(JSON.stringify({ iss: sa.client_email, scope: SCOPE, aud, iat: now, exp: now + 3600 }))}`;
+  const unsigned = `${b64u(JSON.stringify({ alg: "RS256", typ: "JWT" }))}.${b64u(JSON.stringify({ iss: sa.client_email, scope, aud, iat: now, exp: now + 3600 }))}`;
   const jwt = `${unsigned}.${createSign("RSA-SHA256").update(unsigned).sign(sa.private_key).toString("base64url")}`;
   const r = await fetch(aud, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: jwt }) });
   const j = (await r.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error_description?: string; error?: string };
   if (!r.ok || !j.access_token) throw new Error(`token Google: ${r.status} ${j.error_description ?? j.error ?? ""}`.trim());
-  cached = { token: j.access_token, exp: now + (j.expires_in ?? 3600) };
-  return cached.token;
+  cached.set(scope, { token: j.access_token, exp: now + (j.expires_in ?? 3600) });
+  return j.access_token;
 }
 
-async function gscFetch<T>(url: string, body?: unknown): Promise<T> {
+async function gscFetch<T>(url: string, body?: unknown, opt: { scope?: string; method?: string } = {}): Promise<T> {
   for (let attempt = 0; ; attempt++) {
-    const r = await fetch(url, { method: body === undefined ? "GET" : "POST", headers: { Authorization: `Bearer ${await gscToken()}`, "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-    if (r.ok) return (await r.json()) as T;
-    const text = (await r.text()).slice(0, 300);
+    const r = await fetch(url, { method: opt.method ?? (body === undefined ? "GET" : "POST"), headers: { Authorization: `Bearer ${await gscToken(opt.scope)}`, "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    if (r.ok) { const t = await r.text(); return (t ? JSON.parse(t) : {}) as T; }
+    const text = (await r.text()).slice(0, 400);
     if ((r.status === 429 || r.status >= 500) && attempt < 3) { await new Promise((ok) => setTimeout(ok, 1500 * (attempt + 1))); continue; }
-    throw new Error(`Search Console ${r.status}: ${text}`);
+    throw new Error(`Google ${r.status}: ${text}`);
   }
+}
+
+// Da maggio 2026 Search Console rifiuta l'email dei service account nuovi in "Aggiungi utente"
+// ("email not found"). Il service account allora si verifica da solo come proprietario della proprietà
+// https://247coachai.com/: chiede a Google il nome del file di verifica, il sito lo pubblica
+// (gsc_verify + middleware + /api/site/gsc-verify), Google lo legge, e la proprietà entra tra le sue.
+// Serve la Site Verification API abilitata nel progetto Google Cloud. Solo qui gli scope sono di scrittura.
+async function selfVerify(): Promise<string> {
+  const identifier = `https://${HOST}/`, site = { type: "SITE", identifier };
+  const sv = { scope: "https://www.googleapis.com/auth/siteverification" };
+  const { token } = await gscFetch<{ token: string }>("https://www.googleapis.com/siteVerification/v1/token", { site, verificationMethod: "FILE" }, sv);
+  if (!/^google[0-9a-z]{8,40}\.html$/.test(token)) throw new Error(`file di verifica inatteso: ${String(token).slice(0, 60)}`);
+  const { error } = await createAdminClient().from("gsc_verify").upsert({ file: token }, { onConflict: "file" });
+  if (error) throw new Error(`gsc_verify: ${error.message}`);
+  await gscFetch("https://www.googleapis.com/siteVerification/v1/webResource?verificationMethod=FILE", { site }, sv);
+  await gscFetch(`https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(identifier)}`, undefined, { scope: "https://www.googleapis.com/auth/webmasters", method: "PUT" });
+  return identifier;
 }
 
 export type GscRow = { keys: string[]; clicks: number; impressions: number; ctr: number; position: number };

@@ -104,6 +104,13 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   if (!is247() && ONLY_247.test(path)) {
     return new NextResponse("Not found", { status: 404 });
   }
+  // File di verifica di Google per il service account di Search Console: /google….html
+  if (is247() && /^\/google[0-9a-z]{8,40}\.html$/.test(path)) {
+    const to = request.nextUrl.clone();
+    to.pathname = "/api/site/gsc-verify";
+    to.search = `?file=${path.slice(1)}`;
+    return NextResponse.rewrite(to);
+  }
   // DataFast: traccia lato server le visite dei crawler AI (ChatGPT, Claude, Perplexity…)
   // su 247coachai.com. Non traccia le persone né rallenta la risposta (waitUntil); un
   // errore del tracciamento non deve mai fermare una pagina.
