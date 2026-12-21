@@ -13,7 +13,7 @@ export const gscSite = () => process.env.GSC_SITE_URL || "sc-domain:247coachai.c
 export function gscConfigured(): boolean { return !!process.env.GSC_SERVICE_ACCOUNT_JSON; }
 
 // Il valore incollato su Vercel può arrivare sporco: virgolette attorno, testo prima o dopo, base64,
-// incollato due volte, oppure passato da un editor che cambia le virgolette in “tipografiche” e i
+// incollato due volte, copiato da un visualizzatore JSON (chiave e valore senza graffe né due punti), oppure passato da un editor che cambia le virgolette in “tipografiche” e i
 // trattini doppi in lineette. Si leggono i due campi che servono e la chiave privata si ricompone dal
 // solo contenuto base64. Se non basta, l'errore dice com'è fatto il valore (mai il contenuto).
 function pem(key: string): string | null {
@@ -33,7 +33,7 @@ function serviceAccount(): Sa {
   const n = (re: RegExp) => (text.match(re) ?? []).length;
   const shape = `lunghezza ${raw.length}, primo carattere ${/^[A-Za-z]/.test(raw) ? "lettera" : /^[0-9]/.test(raw) ? "cifra" : `U+${raw.codePointAt(0)!.toString(16)}`}, graffe aperte ${n(/\{/g)}, client_email ${n(/client_email/g)}, private_key ${n(/private_key/g)}, virgolette dritte ${n(/"/g)}, tipografiche ${n(/[“”„‟«»]/g)}, barre rovesciate ${n(/\\/g)}, BEGIN ${n(/BEGIN/g)}`;
   const t = text.replace(/[“”„‟«»]/g, '"').replace(/\\"/g, '"');
-  const field = (k: string) => t.match(new RegExp(`"?${k}"?\\s*[:=]\\s*"([^"]+)"`))?.[1];
+  const field = (k: string) => t.match(new RegExp(`"?${k}"?\\s*[:=]?\\s*"([^"]+)"`))?.[1];
   const email = field("client_email"), key = pem(field("private_key") ?? ""), uri = field("token_uri");
   if (!email || !key) throw new Error(`GSC_SERVICE_ACCOUNT_JSON non è il JSON della chiave di un service account (${shape}; email ${email ? "letta" : "non letta"}, chiave ${key ? "letta" : "non letta"})`);
   return { client_email: email.trim(), private_key: key, token_uri: uri && /^https:\/\/[a-z0-9.]*googleapis\.com\//.test(uri) ? uri : undefined };
