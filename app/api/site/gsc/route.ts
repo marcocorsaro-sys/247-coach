@@ -8,6 +8,7 @@
 //   &only=perf|sitemaps|inspect  una sola parte
 //   &url=/it/…                   ispeziona solo questi indirizzi (ripetibile)
 //   &dry=1                       non scrive nulla: mostra cosa farebbe
+// La sitemap principale viene reinviata a Google quando l'ultimo invio ha più di 6 giorni.
 // Tabelle: gsc_site_daily, gsc_page_daily, gsc_query_daily, gsc_url_inspection, gsc_sitemaps, gsc_runs.
 // Ispezione: prima gli indirizzi delle sitemap mai controllati (atleti esclusi), poi i più vecchi.
 import { createHash } from "node:crypto";
@@ -16,7 +17,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { opsAuthorized } from "@/lib/server/opsAuth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { absUrl, allEntries, SITE_BASE } from "@/app/sitemaps/_lib/build";
-import { gscAnalytics, gscConfigured, gscInspect, gscSite, gscSitemaps } from "@/lib/server/gsc";
+import { gscAnalytics, gscConfigured, gscInspect, gscSite, gscSitemaps, gscSubmitSitemap } from "@/lib/server/gsc";
 
 export const maxDuration = 300;
 const BUDGET_MS = 240_000;
@@ -50,7 +51,14 @@ async function sitemaps(db: SupabaseClient, dry: boolean) {
   const sum = (s: (typeof list)[number], k: "submitted" | "indexed") => (s.contents ?? []).reduce((t, c) => t + (int(c[k]) ?? 0), 0);
   const rows = list.map((s) => ({ path: s.path, type: s.type ?? null, last_submitted: s.lastSubmitted ?? null, last_downloaded: s.lastDownloaded ?? null, is_pending: s.isPending ?? null, errors: int(s.errors), warnings: int(s.warnings), submitted: sum(s, "submitted"), indexed: sum(s, "indexed"), contents: s.contents ?? null, fetched_at: now }));
   if (!dry) await upsert(db, "gsc_sitemaps", rows, "path");
-  return { sitemaps: rows.length, withErrors: rows.filter((r) => (r.errors ?? 0) > 0).length };
+  // La sitemap principale si reinvia quando l'ultimo invio ha più di 6 giorni (o non c'è mai stato):
+  // è l'invito a Google a rileggerla, visto che da solo passa di rado.
+  const main = `${SITE_BASE}/sitemap.xml`, cur = rows.find((r) => r.path === main);
+  let resubmitted: string | undefined;
+  if (!dry && (!cur?.last_submitted || Date.now() - Date.parse(cur.last_submitted) > 6 * 86400e3)) {
+    try { await gscSubmitSitemap(main); resubmitted = "ok"; } catch (e) { resubmitted = (e instanceof Error ? e.message : String(e)).slice(0, 200); }
+  }
+  return { sitemaps: rows.length, withErrors: rows.filter((r) => (r.errors ?? 0) > 0).length, resubmitted };
 }
 
 async function pickUrls(db: SupabaseClient, n: number): Promise<string[]> {

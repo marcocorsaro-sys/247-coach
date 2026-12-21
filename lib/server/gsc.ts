@@ -136,3 +136,8 @@ export async function gscSitemaps(): Promise<GscSitemap[]> {
   const j = await gscFetch<{ sitemap?: GscSitemap[] }>(`https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(await gscSite())}/sitemaps`);
   return j.sitemap ?? [];
 }
+
+// Reinvia una sitemap a Google (serve lo scope di scrittura: il service account è proprietario).
+export async function gscSubmitSitemap(feed: string): Promise<void> {
+  await gscFetch(`https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(await gscSite())}/sitemaps/${encodeURIComponent(feed)}`, undefined, { scope: "https://www.googleapis.com/auth/webmasters", method: "PUT" });
+}
