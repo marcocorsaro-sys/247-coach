@@ -8,7 +8,20 @@ type Sa = { client_email: string; private_key: string; token_uri?: string };
 const SCOPE = "https://www.googleapis.com/auth/webmasters.readonly";
 const b64u = (s: string | Buffer) => Buffer.from(s).toString("base64url");
 
-export const gscSite = () => process.env.GSC_SITE_URL || "sc-domain:247coachai.com";
+const HOST = "247coachai.com";
+let site: string | null = null;
+// La proprietà: GSC_SITE_URL se c'è, altrimenti quella di 247coachai.com tra le proprietà che il service
+// account vede (dominio prima, poi prefisso URL). Se non ne vede nessuna, l'email non è stata aggiunta
+// come utente in Search Console: l'errore la riporta.
+export async function gscSite(): Promise<string> {
+  if (site) return site;
+  if (process.env.GSC_SITE_URL) return (site = process.env.GSC_SITE_URL);
+  const j = await gscFetch<{ siteEntry?: { siteUrl: string; permissionLevel?: string }[] }>("https://www.googleapis.com/webmasters/v3/sites");
+  const mine = (j.siteEntry ?? []).filter((e) => e.permissionLevel !== "siteUnverifiedUser" && (e.siteUrl === `sc-domain:${HOST}` || new RegExp(`^https?://(www\\.)?${HOST.replace(".", "\\.")}/$`).test(e.siteUrl)));
+  const pick = mine.find((e) => e.siteUrl.startsWith("sc-domain:")) ?? mine.find((e) => e.siteUrl.startsWith("https://") && !e.siteUrl.includes("www.")) ?? mine[0];
+  if (!pick) throw new Error(`il service account ${serviceAccount().client_email} non vede la proprietà ${HOST} in Search Console (proprietà visibili: ${(j.siteEntry ?? []).map((e) => `${e.siteUrl} [${e.permissionLevel}]`).join(", ") || "nessuna"}): va aggiunto come utente della proprietà`);
+  return (site = pick.siteUrl);
+}
 
 export function gscConfigured(): boolean { return !!process.env.GSC_SERVICE_ACCOUNT_JSON; }
 
@@ -70,7 +83,7 @@ export type GscDim = "date" | "page" | "query" | "country" | "device";
 
 // Tutte le righe di un intervallo, a pagine di 25.000, fino a maxRows. truncated dice se ce n'erano altre.
 export async function gscAnalytics(startDate: string, endDate: string, dimensions: GscDim[], maxRows = 200000): Promise<{ rows: GscRow[]; truncated: boolean }> {
-  const url = `https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(gscSite())}/searchAnalytics/query`;
+  const url = `https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(await gscSite())}/searchAnalytics/query`;
   const rows: GscRow[] = [];
   for (let startRow = 0; ; startRow += 25000) {
     const j = await gscFetch<{ rows?: GscRow[] }>(url, { startDate, endDate, dimensions, rowLimit: 25000, startRow, dataState: "final" });
@@ -87,7 +100,7 @@ export type GscInspection = {
 };
 
 export async function gscInspect(inspectionUrl: string): Promise<GscInspection> {
-  const j = await gscFetch<{ inspectionResult?: { indexStatusResult?: GscInspection } }>("https://searchconsole.googleapis.com/v1/urlInspection/index:inspect", { inspectionUrl, siteUrl: gscSite(), languageCode: "it-IT" });
+  const j = await gscFetch<{ inspectionResult?: { indexStatusResult?: GscInspection } }>("https://searchconsole.googleapis.com/v1/urlInspection/index:inspect", { inspectionUrl, siteUrl: await gscSite(), languageCode: "it-IT" });
   return j.inspectionResult?.indexStatusResult ?? {};
 }
 
@@ -97,6 +110,6 @@ export type GscSitemap = {
 };
 
 export async function gscSitemaps(): Promise<GscSitemap[]> {
-  const j = await gscFetch<{ sitemap?: GscSitemap[] }>(`https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(gscSite())}/sitemaps`);
+  const j = await gscFetch<{ sitemap?: GscSitemap[] }>(`https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(await gscSite())}/sitemaps`);
   return j.sitemap ?? [];
 }

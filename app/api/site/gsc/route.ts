@@ -105,8 +105,13 @@ export async function GET(req: Request) {
   }
   const nInspect = Math.min(1500, Math.max(0, Number(u.searchParams.get("inspect") ?? 150) || 0));
   const one = u.searchParams.getAll("url").map((p) => (p.startsWith("http") ? p : `${SITE_BASE}${p.startsWith("/") ? p : `/${p}`}`)).filter((x) => x.startsWith(SITE_BASE));
-  const out: Record<string, unknown> = { site: gscSite(), dry, days };
+  const out: Record<string, unknown> = { dry, days };
   const errors: string[] = [];
+  try { out.site = await gscSite(); } catch (e) {
+    out.error = e instanceof Error ? e.message : String(e);
+    if (!dry) await db.from("gsc_runs").insert({ ok: false, summary: out });
+    return NextResponse.json({ ok: false, ...out }, { status: 500 });
+  }
   const step = async (name: string, on: boolean, fn: () => Promise<unknown>) => {
     if (!on) return;
     try { out[name] = await fn(); } catch (e) { errors.push(`${name}: ${e instanceof Error ? e.message : String(e)}`); }
