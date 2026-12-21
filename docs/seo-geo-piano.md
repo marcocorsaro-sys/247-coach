@@ -1,0 +1,85 @@
+# 24/7 Coach: piano SEO/GEO e giro giornaliero
+
+Scritto il 21/12/2026 con Marco. Lo legge ogni mattina l'attività programmata "247coachai: giro SEO/GEO
+giornaliero". Chi lavora un punto della coda lo spunta qui, con la data, nello stesso commit.
+
+## Obiettivo
+1.000 visite al giorno su 247coachai.com e iscrizioni al coach (15 euro al mese dal 1/1/2027).
+
+## Punto di partenza (dati al 21/12/2026)
+- DataFast, 21/11-20/12: circa 454 visitatori; ChatGPT 219, diretto 177, Bing 23, Google 3. /registrati: 7.
+- ChatGPT legge 2.400 pagine al mese per rispondere (home, pagine /registration, risultati) e manda 219 visite.
+- Google, 28/10-19/12: 61 clic, 3.120 impression. Fino al 9/11 325-431 impression al giorno, dal 10/11 1-7.
+  Il 97% delle impression era su indirizzi con l'anno (oggi 308 verso quelli senza anno).
+- Google ha letto il sito una volta (31/10-2/11), quando le versioni in 11 lingue avevano testo italiano.
+  Da allora quasi non scansiona: 6-22 richieste di Googlebot a settimana. Su 141 indirizzi ispezionati:
+  103 sconosciuti (87 schede gara inglesi, le 12 pagine coach), 26 scansionati non indicizzati, 11 indicizzati.
+  Per /en Google ha scelto / come canonica.
+- Test del 6/12 su 100 prompt senza marchio: ChatGPT cita il sito in 29, Gemini in 0. Forti: acqua e meteo,
+  risultati e classifiche. A zero: calendario per paese e mese, calcolatore e coach.
+- Nessun link esterno.
+
+## Dove sono i dati
+- Supabase rtupetcwvvtzzqxdcjcq: gsc_site_daily, gsc_page_daily, gsc_query_daily, gsc_url_inspection,
+  gsc_sitemaps, gsc_runs (cron Vercel /api/site/gsc, 04:10 UTC). Registro del giro: seo_daily_log.
+  Prompt e risposte degli assistenti: seo_prompts, seo_prompt_tests.
+- DataFast (connettore): sito 247coachai.com, id 6aeb006affd8e7cf55093c8f. Visite per sorgente, pagine,
+  crawler AI (bot_traffic_summary, bot_traffic_pages con category answer_fetch).
+- Telegram: /api/site/seo-telegram (06:45 UTC) manda a Marco il campo telegram_text di seo_daily_log.
+
+## Regole
+- Si lavora su main: ogni push va in produzione. Prima di ogni push: `npx tsc --noEmit` pulito, e la
+  modifica riguarda solo il sito pubblico (app/[lang], lib/site, app/sitemaps, app/llms.txt, app/robots.ts,
+  app/api/mcp, middleware per le sole regole del sito, docs). Mai toccare coach AI, tabelle, pagamenti,
+  autenticazione, dati degli atleti. Mai i dati o le rotte dell'app di Irene.
+- Database: solo le tabelle seo_* in scrittura; gsc_* e il resto in sola lettura. Mai DROP, mai DELETE su altro.
+- Una modifica al giorno, piccola e verificabile. Dopo il push controllare il deploy su Vercel e la pagina
+  toccata; se il deploy fallisce o la pagina è rotta, revert subito e dirlo nel resoconto.
+- Niente testo inventato: numeri e fatti delle gare vengono dai dati del sito. Il nome Ironman resta con il
+  disclaimer di non affiliazione. Niente trattini lunghi nei testi.
+- Le novità per gli atleti si annunciano con announceFeature (vedi CLAUDE.md); il lavoro SEO non è una novità
+  per gli atleti e non si annuncia.
+
+## Coda di lavoro (in ordine)
+Fronte 1, farsi riscansionare da Google
+- [ ] 1.1 Sitemap principale al nucleo: gare, hub, coach, magazine, risultati per edizione. Atleti fuori
+      dall'indice principale finché Googlebot non supera 500 richieste a settimana.
+- [ ] 1.2 Conflitto / contro /en: decidere una sola home canonica coerente con redirect, canonical e x-default.
+- [ ] 1.3 Le 12 pagine coach raggiungibili con un link testuale dalla home e da ogni scheda gara, e presenti
+      in sitemaps/static.xml con lastmod vero.
+- [ ] 1.4 Coda di ispezione: prima home per lingua, hub, pagine coach, schede gara inglesi; poi il resto.
+- [ ] 1.5 Elenco di 10 link esterni ottenibili (siti di Marco, LinkedIn, directory e club di triathlon):
+      prepararlo e passarlo a Marco nel resoconto. I link li chiede lui.
+- [ ] 1.6 Ogni giorno, nel resoconto, le 10 pagine da richiedere a mano in Search Console (Controllo URL,
+      Richiedi indicizzazione), finché le pagine chiave non risultano scansionate.
+Fronte 2, convertire il traffico agentico
+- [ ] 2.1 Blocco citabile "piano per questa gara" sulle pagine /registration e sulle schede gara: settimane
+      alla gara, quando iniziare, prima settimana tipo, link al coach con la gara già scelta.
+- [ ] 2.2 /.well-known/mcp.json, citazione del server MCP nelle pagine, /api/mcp/ ammesso in robots.txt.
+- [ ] 2.3 Strumenti MCP sulle gare (cerca per mese, clima, dislivello; iscrizione e prezzo; meteo) e
+      anteprima piano con link di attivazione.
+- [ ] 2.4 Versione markdown di ogni pagina (.md o Accept: text/markdown), elencata in llms.txt.
+- [ ] 2.5 Obiettivo "iscrizione" in DataFast e lettura per sorgente.
+- [ ] 2.6 Pagine hub per i prompt a zero: calendario per paese e mese, calcolatore e coach.
+Poi, a coda finita: la "pagina del giorno" (vedi sotto).
+
+## Il giro di ogni mattina
+1. Controllo. Ultima riga di gsc_runs (ok?), ultimo giorno in gsc_site_daily, deploy di produzione READY.
+2. Numeri. DataFast di ieri e ultimi 7 giorni contro i 7 precedenti: visitatori, sorgenti (ChatGPT, Google,
+   Bing, diretto), visitatori di /registrati; letture answer_fetch e richieste di Googlebot. Google: clic e
+   impression ultimi 7 giorni con dati. Indicizzazione: conteggio per coverage_state in gsc_url_inspection.
+3. Lavoro. Il primo punto aperto della coda. A coda finita, la pagina del giorno: la più letta da ChatGPT
+   senza blocco coach, oppure una pagina con impression tra 5ª e 15ª posizione, oppure una gara entro 120
+   giorni; migliorare titolo, risposta in apertura, FAQ, blocco coach.
+4. Test agentico. 10 prompt di seo_prompts a rotazione (i meno recenti), su ChatGPT e Gemini con Firecrawl
+   (5 crediti a risposta, quindi 100 al giorno): cited, cited_url, concorrenti in seo_prompt_tests.
+   Al primo giro creare seo_prompts con 100 prompt senza marchio: 40 inglese, 30 italiano, 15 tedesco,
+   10 francese, 5 spagnolo; famiglie: percorso e dislivello, acqua e meteo, calendario per paese e mese,
+   più veloci/facili/dure, risultati e classifiche, iscrizione/cut-off/viaggio/slot, calcolatore e coach.
+5. Resoconto. Una riga in seo_daily_log (day, metrics, work, telegram_text) entro le 07:40 ora italiana.
+   telegram_text: testo semplice, al massimo 1.200 caratteri, senza maiuscole gridate, link come URL su riga
+   propria. Ordine: visite di ieri e settimana contro settimana, sorgenti, Google, indicizzazione, citazioni
+   AI, cosa è stato fatto oggi, cosa serve da Marco. La domenica: confronto settimanale con l'obiettivo.
+
+## Registro delle modifiche
+- 21/12/2026: Search Console in Supabase, resoconto Telegram, reinvio settimanale della sitemap, questo piano.
