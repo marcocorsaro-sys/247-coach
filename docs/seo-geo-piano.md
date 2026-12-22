@@ -42,8 +42,9 @@ giornaliero". Chi lavora un punto della coda lo spunta qui, con la data, nello s
 
 ## Coda di lavoro (in ordine)
 Fronte 1, farsi riscansionare da Google
-- [ ] 1.1 Sitemap principale al nucleo: gare, hub, coach, magazine, risultati per edizione. Atleti fuori
-      dall'indice principale finché Googlebot non supera 500 richieste a settimana.
+- [x] 1.1 (22/12/2026) Sitemap principale al nucleo: gare, hub, coach, magazine, risultati per edizione. Atleti fuori
+      dall'indice principale finché Googlebot non supera 500 richieste a settimana (il 22/12 erano 13).
+      Interruttore: ATHLETES_IN_INDEX in app/sitemaps/_lib/build.ts.
 - [ ] 1.2 Conflitto / contro /en: decidere una sola home canonica coerente con redirect, canonical e x-default.
 - [ ] 1.3 Le 12 pagine coach raggiungibili con un link testuale dalla home e da ogni scheda gara, e presenti
       in sitemaps/static.xml con lastmod vero.
@@ -83,3 +84,5 @@ Poi, a coda finita: la "pagina del giorno" (vedi sotto).
 
 ## Registro delle modifiche
 - 21/12/2026: Search Console in Supabase, resoconto Telegram, reinvio settimanale della sitemap, questo piano.
+- 22/12/2026: /sitemap.xml elenca solo il nucleo (static, gare, facet, magazine, risultati, hub); i 26 file
+  degli atleti escono dall'indice ma restano raggiungibili (punto 1.1).

@@ -27,6 +27,11 @@ import { TOPIC_FACET, dataFacetPath, dataFacetsFor, facetPath, facetsFor, type D
 
 export const SITE_BASE = (process.env.NEXT_PUBLIC_APP_URL ?? "https://247coachai.com").replace(/\/$/, "");
 export const SITEMAPS_ON = IS_AI_APP;
+/** Pagine atleta nell'indice principale /sitemap.xml. Spento dal 22/12/2026 (docs/seo-geo-piano.md,
+ *  punto 1.1): Googlebot fa poche decine di richieste a settimana e l'indice deve portarlo sul
+ *  nucleo (gare, hub, coach, magazine, risultati). Si riaccende quando supera 500 richieste a
+ *  settimana. I file /athletes-sitemap/{n} e /athletes-sitemap/index restano raggiungibili. */
+export const ATHLETES_IN_INDEX: boolean = false;
 /** Atleti candidati per file nella sitemap degli atleti (due URL ciascuno: inglese e italiano). */
 
 export type Entry = {
