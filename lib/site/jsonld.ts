@@ -25,8 +25,11 @@ export function orgLd() {
   };
 }
 
+// url: la home che risponde 200 nella lingua della pagina (/en, /it, …), la stessa di canonical,
+// hreflang e sitemap. La radice "/" è solo un redirect: indicarla qui diceva a Google che la home
+// era "/" mentre il canonical diceva /en (piano SEO, punto 1.2).
 export function websiteLd(lang: Lang) {
-  return { "@context": "https://schema.org", "@type": "WebSite", "@id": WEBSITE_ID, name: "24/7 Coach", alternateName: ["247coachai", "247 Coach AI"], url: SITE, inLanguage: lang, publisher: { "@id": ORG_ID } };
+  return { "@context": "https://schema.org", "@type": "WebSite", "@id": WEBSITE_ID, name: "24/7 Coach", alternateName: ["247coachai", "247 Coach AI"], url: `${SITE.replace(/\/$/, "")}/${lang}`, inLanguage: lang, publisher: { "@id": ORG_ID } };
 }
 
 const ORGANIZER: Record<string, { name: string; url: string }> = {
