@@ -26,6 +26,10 @@ export function coachPageFromSlug(l: CoachLang, slug: string | undefined): Coach
   return hit ? hit[0] : null;
 }
 
+/** Data dell'ultima modifica ai testi delle pagine coach: è il lastmod in /sitemaps/static.xml.
+ *  Va aggiornata a mano quando cambiano i testi di questo file o la pagina /{lang}/coach. */
+export const COACH_UPDATED = "2026-12-06";
+
 /** Prezzo dal 1° gennaio 2027 (decisione di Marco, 19/11/2026). */
 export const PRICE_EUR = 15;
 

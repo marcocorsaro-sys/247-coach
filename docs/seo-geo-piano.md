@@ -49,8 +49,10 @@ Fronte 1, farsi riscansionare da Google
       x-default e sitemap dicevano già /en; restava il WebSite nei dati strutturati con url alla radice, ora
       punta alla home della lingua. Google ha letto /en l'ultima volta il 22/11, prima del redirect: serve
       una nuova scansione (richiesta a mano, vedi 1.6).
-- [ ] 1.3 Le 12 pagine coach raggiungibili con un link testuale dalla home e da ogni scheda gara, e presenti
-      in sitemaps/static.xml con lastmod vero.
+- [x] 1.3 (24/12/2026) Le 12 pagine coach raggiungibili con un link testuale dalla home e da ogni scheda gara, e
+      presenti in sitemaps/static.xml con lastmod vero. I link c'erano già: il piede di ogni pagina (SiteShell)
+      elenca le sei pagine coach della lingua. Mancava il lastmod: ora è COACH_UPDATED in lib/site/coach.ts
+      (2026-12-06, ultima modifica ai testi), da aggiornare a mano quando i testi cambiano.
 - [ ] 1.4 Coda di ispezione: prima home per lingua, hub, pagine coach, schede gara inglesi; poi il resto.
 - [ ] 1.5 Elenco di 10 link esterni ottenibili (siti di Marco, LinkedIn, directory e club di triathlon):
       prepararlo e passarlo a Marco nel resoconto. I link li chiede lui.
@@ -90,3 +92,4 @@ Poi, a coda finita: la "pagina del giorno" (vedi sotto).
 - 22/12/2026: /sitemap.xml elenca solo il nucleo (static, gare, facet, magazine, risultati, hub); i 26 file
   degli atleti escono dall'indice ma restano raggiungibili (punto 1.1).
 - 23/12/2026: dati strutturati della home, WebSite.url punta a /{lingua} e non più alla radice (punto 1.2).
+- 24/12/2026: le 12 pagine coach in /sitemaps/static.xml hanno il lastmod (COACH_UPDATED, 2026-12-06) (punto 1.3).

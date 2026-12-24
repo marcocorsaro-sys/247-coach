@@ -16,7 +16,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { listRaces, racePath, type Race } from "@/lib/site/races";
 import { translationDatesMap, xDefaultLang } from "@/lib/site/seoLangs";
-import { COACH_PAGES, coachPath } from "@/lib/site/coach";
+import { COACH_PAGES, COACH_UPDATED, coachPath } from "@/lib/site/coach";
 import { ATH_INDEX_OR, EDITIONS, athletesPath, editionPath, isIndexableAthlete, type AthIndexFields } from "@/lib/site/athletes";
 import { KONA } from "@/lib/site/kona";
 import { listHubPaths } from "@/lib/site/hubs";
@@ -124,7 +124,7 @@ export async function staticEntries(): Promise<Entry[]> {
     out.push({ path: `/${lang}/calc`, changefreq: "monthly", priority: 0.8, alts: alts(LANGS, (l) => `/${l}/calc`, DEFAULT_LANG) });
   }
   for (const l of BI) {
-    for (const k of COACH_PAGES) out.push({ path: coachPath(l, k), changefreq: "weekly", priority: k === "hub" ? 0.9 : 0.8, alts: alts(BI, (x) => coachPath(x, k), DEFAULT_LANG) });
+    for (const k of COACH_PAGES) out.push({ path: coachPath(l, k), lastmod: COACH_UPDATED, changefreq: "weekly", priority: k === "hub" ? 0.9 : 0.8, alts: alts(BI, (x) => coachPath(x, k), DEFAULT_LANG) });
     out.push({ path: `/${l}/calendar`, lastmod: catalogue, changefreq: "weekly", priority: 0.8, alts: alts(BI, (x) => `/${x}/calendar`, DEFAULT_LANG) });
     out.push({ path: `/${l}/map`, lastmod: catalogue, changefreq: "weekly", priority: 0.8, alts: alts(BI, (x) => `/${x}/map`, DEFAULT_LANG) });
   }
