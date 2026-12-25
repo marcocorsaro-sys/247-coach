@@ -304,6 +304,19 @@ export async function allEntries(): Promise<Entry[]> {
   ];
 }
 
+/** Coda di ispezione di Search Console (docs/seo-geo-piano.md, punto 1.4), atleti esclusi.
+ *  Ordine: home per lingua, pagine fisse (elenco gare, calcolatore, calendario, mappa), pagine coach;
+ *  poi hub del catalogo, schede gara inglesi e infine tutto il resto nell'ordine della sitemap.
+ *  `key` dice quanti indirizzi in testa sono le pagine chiave, da ricontrollare a ogni giro. */
+export async function inspectionOrder(): Promise<{ paths: string[]; key: number }> {
+  const stat = (await staticEntries()).map((e) => e.path).filter((p) => p !== "/privacy" && p !== "/terms");
+  const homes = new Set<string>(LANGS.map((l) => sitePath(l)));
+  const coach = new Set<string>(BI.flatMap((l) => COACH_PAGES.map((k) => coachPath(l, k))));
+  const head = [...new Set([...stat.filter((p) => homes.has(p)), ...stat.filter((p) => !homes.has(p) && !coach.has(p)), ...stat.filter((p) => coach.has(p))])];
+  const tail = [...(await hubEntries()), ...(await raceEntries("en")), ...(await allEntries())].map((e) => e.path);
+  return { paths: [...new Set([...head, ...tail])], key: head.length };
+}
+
 // ---------------------------------------------------------------- atleti
 // Nell'archivio ci sono oltre 560.000 atleti: metterli tutti in sitemap, su un dominio giovane,
 // vuol dire chiedere a Google di scandire più di un milione di pagine quasi tutte sottili (una

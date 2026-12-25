@@ -53,7 +53,12 @@ Fronte 1, farsi riscansionare da Google
       presenti in sitemaps/static.xml con lastmod vero. I link c'erano già: il piede di ogni pagina (SiteShell)
       elenca le sei pagine coach della lingua. Mancava il lastmod: ora è COACH_UPDATED in lib/site/coach.ts
       (2026-12-06, ultima modifica ai testi), da aggiornare a mano quando i testi cambiano.
-- [ ] 1.4 Coda di ispezione: prima home per lingua, hub, pagine coach, schede gara inglesi; poi il resto.
+- [x] 1.4 (25/12/2026) Coda di ispezione: prima home per lingua, hub, pagine coach, schede gara inglesi; poi il resto.
+      Le pagine chiave (home per lingua, elenco gare, calcolatore, calendario, mappa, pagine coach: una
+      cinquantina) si ricontrollano a ogni giro, così si vede il giorno in cui Google le scansiona; il resto
+      dei 150 controlli va agli indirizzi mai visti, in ordine di importanza, poi ai più vecchi. Prima le
+      pagine chiave erano ferme al controllo del 21/12. Ordine in inspectionOrder (app/sitemaps/_lib/build.ts),
+      usato da pickUrls in app/api/site/gsc/route.ts. Primo giro con il nuovo ordine: 26/12, 04:10 UTC.
 - [ ] 1.5 Elenco di 10 link esterni ottenibili (siti di Marco, LinkedIn, directory e club di triathlon):
       prepararlo e passarlo a Marco nel resoconto. I link li chiede lui.
 - [ ] 1.6 Ogni giorno, nel resoconto, le 10 pagine da richiedere a mano in Search Console (Controllo URL,
@@ -93,3 +98,5 @@ Poi, a coda finita: la "pagina del giorno" (vedi sotto).
   degli atleti escono dall'indice ma restano raggiungibili (punto 1.1).
 - 23/12/2026: dati strutturati della home, WebSite.url punta a /{lingua} e non più alla radice (punto 1.2).
 - 24/12/2026: le 12 pagine coach in /sitemaps/static.xml hanno il lastmod (COACH_UPDATED, 2026-12-06) (punto 1.3).
+- 25/12/2026: coda di ispezione di Search Console in ordine di importanza, pagine chiave ricontrollate ogni
+  giorno (punto 1.4).

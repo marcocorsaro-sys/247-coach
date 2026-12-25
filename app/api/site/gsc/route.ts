@@ -10,13 +10,14 @@
 //   &dry=1                       non scrive nulla: mostra cosa farebbe
 // La sitemap principale viene reinviata a Google quando l'ultimo invio ha più di 6 giorni.
 // Tabelle: gsc_site_daily, gsc_page_daily, gsc_query_daily, gsc_url_inspection, gsc_sitemaps, gsc_runs.
-// Ispezione: prima gli indirizzi delle sitemap mai controllati (atleti esclusi), poi i più vecchi.
+// Ispezione (atleti esclusi): prima le pagine chiave, ricontrollate a ogni giro; poi gli indirizzi
+// mai controllati, in ordine di importanza; poi i più vecchi. Ordine in inspectionOrder (sitemaps/_lib/build).
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { opsAuthorized } from "@/lib/server/opsAuth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { absUrl, allEntries, SITE_BASE } from "@/app/sitemaps/_lib/build";
+import { absUrl, inspectionOrder, SITE_BASE } from "@/app/sitemaps/_lib/build";
 import { gscAnalytics, gscConfigured, gscInspect, gscSite, gscSitemaps, gscSubmitSitemap } from "@/lib/server/gsc";
 
 export const maxDuration = 300;
@@ -69,12 +70,19 @@ async function pickUrls(db: SupabaseClient, n: number): Promise<string[]> {
     for (const r of (data ?? []) as { url: string; inspected_at: string }[]) seen.set(r.url, r.inspected_at);
     if (!data || data.length < 1000) break;
   }
-  const all = [...new Set((await allEntries()).map((e) => absUrl(e.path)))].filter((x) => x.startsWith(`${SITE_BASE}/`) || x === SITE_BASE);
-  const fresh = all.filter((x) => !seen.has(x)).slice(0, n);
-  if (fresh.length >= n) return fresh;
+  // Piano SEO 1.4: le pagine chiave (home per lingua, pagine fisse, coach) si ricontrollano a ogni giro,
+  // per vedere quando Google le scansiona; poi gli indirizzi mai controllati, in ordine di importanza
+  // (hub, schede gara inglesi, il resto); poi i più vecchi.
+  const order = await inspectionOrder();
+  const ok = (x: string) => x.startsWith(`${SITE_BASE}/`) || x === SITE_BASE;
+  const all = order.paths.map((p) => absUrl(p)).filter(ok);
+  const cut = Date.now() - 20 * 3600e3;
+  const key = order.paths.slice(0, order.key).map((p) => absUrl(p)).filter(ok).filter((x) => !seen.has(x) || Date.parse(seen.get(x)!) < cut);
+  const taken = new Set(key);
+  const fresh = all.filter((x) => !seen.has(x) && !taken.has(x));
   const inSitemap = new Set(all);
-  const old = [...seen.entries()].filter(([x]) => inSitemap.has(x)).sort((p, q) => p[1].localeCompare(q[1])).map(([x]) => x);
-  return [...fresh, ...old.slice(0, n - fresh.length)];
+  const old = [...seen.entries()].filter(([x]) => inSitemap.has(x) && !taken.has(x)).sort((p, q) => p[1].localeCompare(q[1])).map(([x]) => x);
+  return [...key, ...fresh, ...old].slice(0, n);
 }
 
 async function inspect(db: SupabaseClient, urls: string[], dry: boolean, deadline: number) {
