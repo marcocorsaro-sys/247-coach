@@ -12,7 +12,10 @@ import { IS_AI_APP } from "@/lib/branding";
 // Instagram e LinkedIn scaricano alla pubblicazione), /_next (CSS e JS servono a Google per
 // vedere la pagina come un visitatore).
 const PRIVATE = ["/atleta", "/coach", "/admin", "/pro", "/invito/", "/onboarding", "/benvenuto", "/workout", "/login", "/registrati", "/diventa-coach", "/no-access", "/auth", "/api/"];
-const OPEN = ["/", "/api/site/athlete-card"];
+// /api/mcp/results è il server MCP pubblico dei risultati (sola lettura, senza accesso), citato in
+// llms.txt: gli assistenti che rispettano robots.txt devono poterlo raggiungere. Il connettore
+// personale degli atleti (/api/mcp/<token>) resta sotto il divieto di /api/.
+const OPEN = ["/", "/api/site/athlete-card", "/api/mcp/results"];
 
 // Crawler delle AI (ricerca, risposte in tempo reale, addestramento): benvenuti sulle stesse pagine
 // aperte ai motori di ricerca. Un crawler che trova un gruppo col proprio nome ignora il gruppo "*":

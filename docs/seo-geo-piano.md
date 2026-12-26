@@ -59,14 +59,28 @@ Fronte 1, farsi riscansionare da Google
       dei 150 controlli va agli indirizzi mai visti, in ordine di importanza, poi ai più vecchi. Prima le
       pagine chiave erano ferme al controllo del 21/12. Ordine in inspectionOrder (app/sitemaps/_lib/build.ts),
       usato da pickUrls in app/api/site/gsc/route.ts. Primo giro con il nuovo ordine: 26/12, 04:10 UTC.
-- [ ] 1.5 Elenco di 10 link esterni ottenibili (siti di Marco, LinkedIn, directory e club di triathlon):
-      prepararlo e passarlo a Marco nel resoconto. I link li chiede lui.
+- [x] 1.5 (26/12/2026) Elenco di 10 link esterni ottenibili, passato a Marco nel resoconto del 26/12 (seo_daily_log,
+      campo work). I link li chiede lui. In ordine: 1) pagina LinkedIn 24/7 Coach, campo sito web; 2) profilo
+      LinkedIn di Marco, sezione in primo piano; 3) Instagram @247coachai, link in bio verso /en; 4) sito di
+      77OS Srl, se c'è, link nel piede; 5) descrizione dei bot Telegram @Coachraceai_bot e @Coachai247_bot;
+      6) club Strava 24/7 Coach con il sito; 7) forum di Intervals.icu, presentazione dell'integrazione;
+      8) registri dei server MCP pubblici, per /api/mcp/results; 9) directory di strumenti AI e Product Hunt;
+      10) società di triathlon di Marco e forum (Slowtwitch, r/triathlon) per il calcolatore. Sono proposte:
+      quali esistono davvero lo sa Marco.
 - [ ] 1.6 Ogni giorno, nel resoconto, le 10 pagine da richiedere a mano in Search Console (Controllo URL,
       Richiedi indicizzazione), finché le pagine chiave non risultano scansionate.
 Fronte 2, convertire il traffico agentico
 - [ ] 2.1 Blocco citabile "piano per questa gara" sulle pagine /registration e sulle schede gara: settimane
       alla gara, quando iniziare, prima settimana tipo, link al coach con la gara già scelta.
+      Nota del 26/12: settimane alla gara e link al coach con la gara scelta ci sono già (ServiceBridge in
+      components/site/RaceLinks.tsx). Mancano "quando iniziare" e "prima settimana tipo": nei testi del sito
+      non c'è una regola sulla durata del piano, e non si inventa. Serve da Marco: quante settimane dura il
+      piano per 70.3 e per full, e una settimana tipo da mostrare. In attesa, si passa a 2.2.
 - [ ] 2.2 /.well-known/mcp.json, citazione del server MCP nelle pagine, /api/mcp/ ammesso in robots.txt.
+      Fatto il 26/12: robots.txt ammette /api/mcp/results (solo il server pubblico; il connettore personale
+      /api/mcp/<token> resta vietato). Restano: /.well-known/mcp.json (chiede una riga nell'elenco dei
+      percorsi pubblici di lib/supabase/middleware.ts, che è il file dell'accesso: serve l'ok di Marco) e la
+      citazione del server nelle pagine.
 - [ ] 2.3 Strumenti MCP sulle gare (cerca per mese, clima, dislivello; iscrizione e prezzo; meteo) e
       anteprima piano con link di attivazione.
 - [ ] 2.4 Versione markdown di ogni pagina (.md o Accept: text/markdown), elencata in llms.txt.
@@ -100,3 +114,5 @@ Poi, a coda finita: la "pagina del giorno" (vedi sotto).
 - 24/12/2026: le 12 pagine coach in /sitemaps/static.xml hanno il lastmod (COACH_UPDATED, 2026-12-06) (punto 1.3).
 - 25/12/2026: coda di ispezione di Search Console in ordine di importanza, pagine chiave ricontrollate ogni
   giorno (punto 1.4).
+- 26/12/2026: robots.txt ammette /api/mcp/results, il server MCP pubblico dei risultati (prima parte del punto
+  2.2); elenco dei 10 link esterni passato a Marco (punto 1.5); 2.1 in attesa di una scelta di Marco.
