@@ -101,6 +101,13 @@ export async function HubPage({ lang, seg, race }: { lang: string; seg: string; 
         </section>
         <section className="ld-sec">
           <div className="ld-wrap">
+            <h2>{x.mcpH}</h2>
+            <p className="ld-lead">{x.mcpP}</p>
+            <p style={{ marginTop: 12 }}><code>{SITE.replace(/\/$/, "")}/api/mcp/results</code></p>
+          </div>
+        </section>
+        <section className="ld-sec">
+          <div className="ld-wrap">
             <h2>{x.privH}</h2>
             <p className="ld-lead">{x.privP}</p>
             <p style={{ marginTop: 12 }}><Link href={removePath(l)}>{x.privLink} →</Link></p>
