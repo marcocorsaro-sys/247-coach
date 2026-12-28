@@ -85,6 +85,10 @@ Fronte 2, convertire il traffico agentico
       Resta solo /.well-known/mcp.json, in attesa dell'ok di Marco.
 - [ ] 2.3 Strumenti MCP sulle gare (cerca per mese, clima, dislivello; iscrizione e prezzo; meteo) e
       anteprima piano con link di attivazione.
+      Fatto il 28/12: primo strumento sulle gare nel server pubblico /api/mcp/results, find_races: cerca le
+      gare in calendario per mese, paese, distanza, acqua del nuoto e dislivello massimo della bici, con data,
+      città, dislivello e indirizzo della scheda (lib/site/publicTools.ts; citato in llms.txt). Restano:
+      clima, iscrizione e prezzo, meteo, anteprima piano con link di attivazione.
 - [ ] 2.4 Versione markdown di ogni pagina (.md o Accept: text/markdown), elencata in llms.txt.
 - [ ] 2.5 Obiettivo "iscrizione" in DataFast e lettura per sorgente.
 - [ ] 2.6 Pagine hub per i prompt a zero: calendario per paese e mese, calcolatore e coach.
@@ -120,3 +124,5 @@ Poi, a coda finita: la "pagina del giorno" (vedi sotto).
   2.2); elenco dei 10 link esterni passato a Marco (punto 1.5); 2.1 in attesa di una scelta di Marco.
 - 27/12/2026: la pagina dei risultati (/en/athletes, /it/atleti) cita il server MCP pubblico con indirizzo e
   strumenti (seconda parte del punto 2.2; resta /.well-known/mcp.json, in attesa di Marco).
+- 28/12/2026: il server MCP pubblico ha lo strumento find_races, gare per mese, paese, distanza, acqua e
+  dislivello bici (prima parte del punto 2.3).

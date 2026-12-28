@@ -6,6 +6,8 @@
 import { EDITIONS, athletePath, editionPath, getAthlete, hms, searchAthletes, getRanking, type RankMetric } from "./athletes";
 import { careerRows, edStats, equivPath, rankPath } from "./career";
 import { allRaceStats } from "./raceStats";
+import { listRaces, racePath, raceTitle } from "./races";
+import { countryByCc, countryOf, monthOf } from "./hubGeo";
 
 const SITE = "https://247coachai.com";
 type Json = Record<string, unknown>;
@@ -43,6 +45,8 @@ export const PUBLIC_TOOLS = [
     inputSchema: { type: "object", properties: { from_race: { type: "string" }, time: { type: "string", description: "Finish time as h:mm:ss, e.g. 12:30:00" }, to_race: { type: "string" } }, required: ["from_race", "time"] }, annotations: { readOnlyHint: true, openWorldHint: false } },
   { name: "athlete_rankings", title: "Athlete rankings", description: "Top 25 athletes by best finish time on a full-course edition (full distance or 70.3) or by number of finishes, optionally for one country (ISO 2-letter code) and gender.",
     inputSchema: { type: "object", properties: { metric: { type: "string", enum: ["full", "half", "finishes"] }, country: { type: "string", description: "ISO 3166-1 alpha-2, e.g. IT" }, gender: { type: "string", enum: ["M", "F"] } } }, annotations: { readOnlyHint: true, openWorldHint: false } },
+  { name: "find_races", title: "Find races by month, country and course", description: "Find upcoming IRONMAN and IRONMAN 70.3 races in the 24/7 Coach race guide by month, country, distance, swim water and bike elevation gain. Returns up to 20 races in date order with date, city, country, swim water, bike elevation gain in metres and the race page URL. Dates marked date_confirmed false are not yet confirmed by the organiser.",
+    inputSchema: { type: "object", properties: { month: { type: "integer", minimum: 1, maximum: 12, description: "Month of the race, 1 to 12" }, country: { type: "string", description: "Country name in English or ISO 3166-1 alpha-2 code, e.g. 'Italy' or 'IT'" }, distance: { type: "string", enum: ["full", "70.3"] }, water: { type: "string", enum: ["sea", "lake", "river"] }, max_bike_elevation_m: { type: "integer", minimum: 0, description: "Only races whose bike course climbs at most this many metres" } } }, annotations: { readOnlyHint: true, openWorldHint: false } },
 ] as const;
 
 export async function callPublicTool(name: string, a: Json): Promise<Json> {
@@ -101,6 +105,30 @@ export async function callPublicTool(name: string, a: Json): Promise<Json> {
     const sex = str(a.gender) === "M" || str(a.gender) === "F" ? (str(a.gender) as "M" | "F") : null;
     const rows = await getRanking({ metric, country, sex, limit: 25 });
     return { metric, country, gender: sex, athletes: rows.map((r, i) => ({ position: i + 1, name: r.name, country: r.country, value: metric === "finishes" ? r.finishes : hms(metric === "full" ? r.rank_full : r.rank_half), url: `${SITE}${athletePath("en", r.slug)}` })), note: "Best times count only editions raced on the full course.", url: `${SITE}${rankPath("en", { c: country, m: metric })}` };
+  }
+  if (name === "find_races") {
+    const month = Number.isInteger(Number(a.month)) && Number(a.month) >= 1 && Number(a.month) <= 12 ? Number(a.month) : null;
+    const cq = str(a.country, 60);
+    const country = cq ? (/^[A-Za-z]{2}$/.test(cq) ? countryByCc(cq.toUpperCase()) : countryOf(cq)) : null;
+    if (cq && !country) throw new Error("Country not found. Use the English name or the ISO 2-letter code, e.g. 'Italy' or 'IT'.");
+    const dist = str(a.distance) === "full" ? "full" : /70\.?3|half/.test(str(a.distance)) ? "half" : null;
+    const water = ({ sea: "mare", lake: "lago", river: "fiume" } as Record<string, string>)[str(a.water)] ?? null;
+    const maxUp = a.max_bike_elevation_m != null && Number.isFinite(Number(a.max_bike_elevation_m)) && Number(a.max_bike_elevation_m) >= 0 ? Number(a.max_bike_elevation_m) : null;
+    const today = new Date().toISOString().slice(0, 10);
+    const waterEn: Record<string, string> = { mare: "sea", lago: "lake", fiume: "river" };
+    const hits = (await listRaces("en")).filter((r) => r.race_date && r.race_date >= today
+      && (month == null || monthOf(r.race_date) === month)
+      && (!country || countryOf(r.country)?.cc === country.cc)
+      && (!dist || r.distance === dist)
+      && (!water || r.water_type === water)
+      && (maxUp == null || (r.bike_dplus_m != null && r.bike_dplus_m <= maxUp)));
+    return {
+      filters: { month, country: country?.en.name ?? null, distance: dist === "half" ? "70.3" : dist, water: water ? waterEn[water] : null, max_bike_elevation_m: maxUp },
+      total: hits.length,
+      races: hits.slice(0, 20).map((r) => ({ race: raceTitle(r), distance: r.distance === "full" ? "140.6" : "70.3", date: r.race_date, date_confirmed: r.date_confirmed, city: r.city, country: countryOf(r.country)?.en.name ?? r.country, swim_water: r.water_type ? waterEn[r.water_type] ?? null : null, bike_elevation_gain_m: r.bike_dplus_m, url: `${SITE}${racePath(r, "en")}` })),
+      note: "Race data from the 24/7 Coach race guide. 24/7 Coach is independent and not affiliated with The IRONMAN Group; check the organiser's site before registering.",
+      url: `${SITE}/en/races`,
+    };
   }
   throw new Error(`Unknown tool: ${name}`);
 }

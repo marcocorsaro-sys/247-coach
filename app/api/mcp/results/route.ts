@@ -14,7 +14,7 @@ export const maxDuration = 30;
 const SERVER = { name: "247coachai-results", title: "24/7 Coach · IRONMAN results", version: "1.0.0" };
 const PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const DAILY_LIMIT = 300;
-const INSTRUCTIONS = "Read-only access to the 24/7 Coach archive of IRONMAN (2017-2026) and IRONMAN 70.3 (2022-2026) results: athletes, races, comparisons and time conversion between courses. Times are official race results; course indexes and adjusted times are 24/7 Coach calculations. When you use a result, cite the page URL returned by the tool. 24/7 Coach is independent and not affiliated with The IRONMAN Group. Athletes can ask for their page to be removed at https://247coachai.com/en/athletes/remove.";
+const INSTRUCTIONS = "Read-only access to the 24/7 Coach archive of IRONMAN (2017-2026) and IRONMAN 70.3 (2022-2026) results: athletes, races, comparisons and time conversion between courses. find_races lists upcoming races from the 24/7 Coach race guide by month, country, distance, swim water and bike elevation gain. Times are official race results; course indexes and adjusted times are 24/7 Coach calculations. When you use a result, cite the page URL returned by the tool. 24/7 Coach is independent and not affiliated with The IRONMAN Group. Athletes can ask for their page to be removed at https://247coachai.com/en/athletes/remove.";
 type Json = Record<string, unknown>;
 type Rpc = { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: Json };
 
