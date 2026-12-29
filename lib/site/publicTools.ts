@@ -140,7 +140,9 @@ export async function callPublicTool(name: string, a: Json): Promise<Json> {
     const all = (await listRaces("en")).filter((r) => r.series === "ironman");
     const up = [...all.filter((r) => r.race_date && r.race_date >= today), ...all.filter((r) => !r.race_date || r.race_date < today)];
     const byDist = up.filter((r) => (half ? r.distance === "half" : r.distance === "full"));
-    const r = up.find((x) => x.slug === s || raceSeg(x) === s) ?? byDist.find((x) => norm(x.name) === n) ?? byDist.find((x) => n && norm(x.name).includes(n)) ?? up.find((x) => n && norm(x.name).includes(n)) ?? null;
+    // Si cerca anche per città e slug: la guida chiama "Italy Emilia-Romagna" la gara che tutti chiamano Cervia.
+    const key = (x: (typeof up)[number]) => norm(`${x.name} ${x.city ?? ""} ${x.slug.replace(/-/g, " ")}`);
+    const r = up.find((x) => x.slug === s || raceSeg(x) === s) ?? byDist.find((x) => norm(x.name) === n) ?? byDist.find((x) => n && key(x).includes(n)) ?? up.find((x) => n && key(x).includes(n)) ?? null;
     if (!r) throw new Error("Race not found in the race guide. Use find_races to list races, then pass the race name or url.");
     const f = await getRaceFacts(r.id);
     const base = `${SITE}${racePath(r, "en")}`;
