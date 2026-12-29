@@ -6,7 +6,8 @@
 import { EDITIONS, athletePath, editionPath, getAthlete, hms, searchAthletes, getRanking, type RankMetric } from "./athletes";
 import { careerRows, edStats, equivPath, rankPath } from "./career";
 import { allRaceStats } from "./raceStats";
-import { listRaces, racePath, raceTitle } from "./races";
+import { getRaceFacts, listRaces, racePath, raceSeg, raceTitle } from "./races";
+import { dataFacetPath, dataFacetsFor } from "./facets";
 import { countryByCc, countryOf, monthOf } from "./hubGeo";
 
 const SITE = "https://247coachai.com";
@@ -47,6 +48,8 @@ export const PUBLIC_TOOLS = [
     inputSchema: { type: "object", properties: { metric: { type: "string", enum: ["full", "half", "finishes"] }, country: { type: "string", description: "ISO 3166-1 alpha-2, e.g. IT" }, gender: { type: "string", enum: ["M", "F"] } } }, annotations: { readOnlyHint: true, openWorldHint: false } },
   { name: "find_races", title: "Find races by month, country and course", description: "Find upcoming IRONMAN and IRONMAN 70.3 races in the 24/7 Coach race guide by month, country, distance, swim water and bike elevation gain. Returns up to 20 races in date order with date, city, country, swim water, bike elevation gain in metres and the race page URL. Dates marked date_confirmed false are not yet confirmed by the organiser.",
     inputSchema: { type: "object", properties: { month: { type: "integer", minimum: 1, maximum: 12, description: "Month of the race, 1 to 12" }, country: { type: "string", description: "Country name in English or ISO 3166-1 alpha-2 code, e.g. 'Italy' or 'IT'" }, distance: { type: "string", enum: ["full", "70.3"] }, water: { type: "string", enum: ["sea", "lake", "river"] }, max_bike_elevation_m: { type: "integer", minimum: 0, description: "Only races whose bike course climbs at most this many metres" } } }, annotations: { readOnlyHint: true, openWorldHint: false } },
+  { name: "get_race_info", title: "Race registration, price, cut-offs and weather", description: "Practical facts for one upcoming IRONMAN or IRONMAN 70.3 race in the 24/7 Coach race guide: registration status and entry price tiers as published by the organiser, start times, cut-off times, historical race-day weather (air temperature, rain, wind) and sea or lake water temperature, each with the page URL to cite. Fields are null when the guide has no data for that race.",
+    inputSchema: { type: "object", properties: { race: { type: "string", description: "Race name, slug or race page URL, e.g. '70.3 Cervia', 'Frankfurt' or a url returned by find_races" } }, required: ["race"] }, annotations: { readOnlyHint: true, openWorldHint: false } },
 ] as const;
 
 export async function callPublicTool(name: string, a: Json): Promise<Json> {
@@ -128,6 +131,31 @@ export async function callPublicTool(name: string, a: Json): Promise<Json> {
       races: hits.slice(0, 20).map((r) => ({ race: raceTitle(r), distance: r.distance === "full" ? "140.6" : "70.3", date: r.race_date, date_confirmed: r.date_confirmed, city: r.city, country: countryOf(r.country)?.en.name ?? r.country, swim_water: r.water_type ? waterEn[r.water_type] ?? null : null, bike_elevation_gain_m: r.bike_dplus_m, url: `${SITE}${racePath(r, "en")}` })),
       note: "Race data from the 24/7 Coach race guide. 24/7 Coach is independent and not affiliated with The IRONMAN Group; check the organiser's site before registering.",
       url: `${SITE}/en/races`,
+    };
+  }
+  if (name === "get_race_info") {
+    const q = str(a.race, 200), s = slugArg(q), n = norm(q), half = /70\.?3|half/i.test(q);
+    if (!s && !n) throw new Error("Give a race name, e.g. '70.3 Cervia' or 'Frankfurt'.");
+    const today = new Date().toISOString().slice(0, 10);
+    const all = (await listRaces("en")).filter((r) => r.series === "ironman");
+    const up = [...all.filter((r) => r.race_date && r.race_date >= today), ...all.filter((r) => !r.race_date || r.race_date < today)];
+    const byDist = up.filter((r) => (half ? r.distance === "half" : r.distance === "full"));
+    const r = up.find((x) => x.slug === s || raceSeg(x) === s) ?? byDist.find((x) => norm(x.name) === n) ?? byDist.find((x) => n && norm(x.name).includes(n)) ?? up.find((x) => n && norm(x.name).includes(n)) ?? null;
+    if (!r) throw new Error("Race not found in the race guide. Use find_races to list races, then pass the race name or url.");
+    const f = await getRaceFacts(r.id);
+    const base = `${SITE}${racePath(r, "en")}`;
+    const has = dataFacetsFor(f as unknown as Record<string, unknown> | null, 0);
+    const page = (k: "registration" | "weather" | "cutoffs") => (has.includes(k) ? `${SITE}${dataFacetPath(racePath(r, "en"), "en", k)}` : base);
+    const o = f?.official ?? null, c = f?.climate ?? null, w = f?.water ?? null;
+    return {
+      race: raceTitle(r), distance: r.distance === "full" ? "140.6" : "70.3", date: r.race_date, date_confirmed: r.date_confirmed, city: r.city, country: countryOf(r.country)?.en.name ?? r.country, url: base,
+      registration: o ? { status: o.status, opens_at: o.opens_at, price_tiers: (o.price_tiers ?? []).filter((p) => p.price != null).slice(0, 8).map((p) => ({ name: p.name, price: p.price, currency: p.currency, notes: p.notes })), register_url: o.register_url, transfer_policy: o.transfer_policy, organiser_page: f?.official_url ?? null, checked_on: f?.official_at ? f.official_at.slice(0, 10) : null, url: page("registration") } : null,
+      start_times: o?.start_times?.length ? o.start_times.slice(0, 6) : null,
+      cutoffs: o?.cutoffs?.length ? { times: o.cutoffs.slice(0, 8), url: page("cutoffs") } : null,
+      weather_on_race_day: c ? { air_max_avg_c: c.tmax_avg, air_min_avg_c: c.tmin_avg, hottest_c: c.tmax_hi, coldest_c: c.tmin_lo, days_with_rain_pct: c.rain_days_pct, wind_avg_kmh: c.wind_avg_kmh, gust_avg_kmh: c.gust_avg_kmh, humidity_avg_pct: c.humidity_avg, basis: `Average of the last ${c.years} years, ${c.window_days} days around the race date`, source: c.source, url: page("weather") } : null,
+      water_temperature: w ? { avg_c: w.avg_c, min_c: w.min_c, max_c: w.max_c, years: w.years, source: w.source, url: page("weather") } : null,
+      organiser_published_temps: o?.temps && (o.temps.water_c != null || o.temps.air_high_c != null) ? { water_c: o.temps.water_c, air_high_c: o.temps.air_high_c, air_low_c: o.temps.air_low_c, wetsuit_note: o.wetsuit_note } : null,
+      note: "Registration status, prices, start and cut-off times are copied from the organiser's pages on the date in checked_on and can change: confirm on the organiser's site before registering. Weather and water are historical averages, not a forecast. 24/7 Coach is independent and not affiliated with The IRONMAN Group.",
     };
   }
   throw new Error(`Unknown tool: ${name}`);

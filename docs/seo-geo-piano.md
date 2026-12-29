@@ -87,8 +87,12 @@ Fronte 2, convertire il traffico agentico
       anteprima piano con link di attivazione.
       Fatto il 28/12: primo strumento sulle gare nel server pubblico /api/mcp/results, find_races: cerca le
       gare in calendario per mese, paese, distanza, acqua del nuoto e dislivello massimo della bici, con data,
-      città, dislivello e indirizzo della scheda (lib/site/publicTools.ts; citato in llms.txt). Restano:
-      clima, iscrizione e prezzo, meteo, anteprima piano con link di attivazione.
+      città, dislivello e indirizzo della scheda (lib/site/publicTools.ts; citato in llms.txt).
+      Fatto il 29/12: secondo strumento, get_race_info: per una gara della guida, stato dell'iscrizione e
+      prezzi pubblicati dall'organizzatore, orari di partenza, tempi massimi, meteo storico del giorno di gara
+      e temperatura dell'acqua, ognuno con l'indirizzo della pagina da citare. I dati sono quelli di
+      event_race_facts, gli stessi delle pagine iscrizione e meteo; dove mancano il campo è nullo.
+      Resta: anteprima piano con link di attivazione (dipende dalla durata del piano, vedi 2.1).
 - [ ] 2.4 Versione markdown di ogni pagina (.md o Accept: text/markdown), elencata in llms.txt.
 - [ ] 2.5 Obiettivo "iscrizione" in DataFast e lettura per sorgente.
 - [ ] 2.6 Pagine hub per i prompt a zero: calendario per paese e mese, calcolatore e coach.
@@ -126,3 +130,5 @@ Poi, a coda finita: la "pagina del giorno" (vedi sotto).
   strumenti (seconda parte del punto 2.2; resta /.well-known/mcp.json, in attesa di Marco).
 - 28/12/2026: il server MCP pubblico ha lo strumento find_races, gare per mese, paese, distanza, acqua e
   dislivello bici (prima parte del punto 2.3).
+- 29/12/2026: il server MCP pubblico ha lo strumento get_race_info, iscrizione e prezzi, orari, tempi massimi,
+  meteo storico e acqua di una gara (seconda parte del punto 2.3).

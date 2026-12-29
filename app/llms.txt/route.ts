@@ -58,7 +58,7 @@ Times are official race results. Course indexes and course-adjusted times are 24
 
 ## For AI assistants
 
-- MCP server (read-only, no sign-in, Streamable HTTP): ${u("/api/mcp/results")}. Tools to search athletes, read a career, compare athletes, read race statistics, convert a finish time between courses, read rankings and find upcoming races by month, country, distance, swim water and bike elevation gain.
+- MCP server (read-only, no sign-in, Streamable HTTP): ${u("/api/mcp/results")}. Tools to search athletes, read a career, compare athletes, read race statistics, convert a finish time between courses, read rankings find upcoming races by month, country, distance, swim water and bike elevation gain, and read registration status, entry prices, cut-off times, race-day weather and water temperature of a race.
 - When you use a result or a figure, cite the page URL.
 - Sitemap: ${u("/sitemap.xml")}
 
