@@ -63,6 +63,8 @@ export async function updateSession(request: NextRequest) {
     // Chiave IndexNow (Bing, Yandex, Seznam): file in /public
     /^\/[0-9a-f]{32}\.txt$/.test(path) ||
     path === "/llms.txt" ||
+    // Descrizione del server MCP pubblico dei risultati (ok di Marco, 29/12/2026).
+    path === "/.well-known/mcp.json" ||
     // Immagini dei post Instagram (Windsor le scarica da un URL pubblico)
     path.startsWith("/ig/") ||
     path.startsWith("/ig-media/") ||

@@ -76,13 +76,15 @@ Fronte 2, convertire il traffico agentico
       components/site/RaceLinks.tsx). Mancano "quando iniziare" e "prima settimana tipo": nei testi del sito
       non c'è una regola sulla durata del piano, e non si inventa. Serve da Marco: quante settimane dura il
       piano per 70.3 e per full, e una settimana tipo da mostrare. In attesa, si passa a 2.2.
-- [ ] 2.2 /.well-known/mcp.json, citazione del server MCP nelle pagine, /api/mcp/ ammesso in robots.txt.
+- [x] 2.2 (29/12/2026) /.well-known/mcp.json, citazione del server MCP nelle pagine, /api/mcp/ ammesso in robots.txt.
       Fatto il 26/12: robots.txt ammette /api/mcp/results (solo il server pubblico; il connettore personale
       /api/mcp/<token> resta vietato). Restano: /.well-known/mcp.json (chiede una riga nell'elenco dei
       percorsi pubblici di lib/supabase/middleware.ts, che è il file dell'accesso: serve l'ok di Marco).
       Fatto il 27/12: citazione del server nella pagina dei risultati (/en/athletes e /it/atleti), blocco
       "Per gli assistenti AI" con l'indirizzo e gli strumenti; testi in ATH (lib/site/athletes.ts).
-      Resta solo /.well-known/mcp.json, in attesa dell'ok di Marco.
+      Fatto il 29/12, con l'ok di Marco: /.well-known/mcp.json (app/.well-known/mcp.json/route.ts) descrive
+      il server pubblico con indirizzo e strumenti presi da PUBLIC_TOOLS; una riga nell'elenco dei percorsi
+      pubblici di lib/supabase/middleware.ts. Punto chiuso.
 - [ ] 2.3 Strumenti MCP sulle gare (cerca per mese, clima, dislivello; iscrizione e prezzo; meteo) e
       anteprima piano con link di attivazione.
       Fatto il 28/12: primo strumento sulle gare nel server pubblico /api/mcp/results, find_races: cerca le
@@ -132,3 +134,4 @@ Poi, a coda finita: la "pagina del giorno" (vedi sotto).
   dislivello bici (prima parte del punto 2.3).
 - 29/12/2026: il server MCP pubblico ha lo strumento get_race_info, iscrizione e prezzi, orari, tempi massimi,
   meteo storico e acqua di una gara (seconda parte del punto 2.3).
+- 29/12/2026: /.well-known/mcp.json pubblico, con l'ok di Marco (chiude il punto 2.2).
