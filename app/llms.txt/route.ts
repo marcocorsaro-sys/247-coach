@@ -43,6 +43,8 @@ The site has ${races.length} race guides (${races.filter((r) => r.distance === "
 
 Each race has one guide at \`${u(racesPath("en"))}/{race}\` (stable address without the year: it always shows the latest edition). Example: ${u(exPath)}
 
+Every race guide is also available as plain markdown: add \`/md\` to the guide address. Example: ${u(exPath)}/md
+
 Under each guide there are focused pages, present only when the data exists:
 
 ${FACETS.map((f) => `- \`/{race}/${FACET_I18N.en[f].slug}\`: ${FACET_I18N.en[f].label}`).join("\n")}

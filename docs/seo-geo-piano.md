@@ -96,6 +96,12 @@ Fronte 2, convertire il traffico agentico
       event_race_facts, gli stessi delle pagine iscrizione e meteo; dove mancano il campo è nullo.
       Resta: anteprima piano con link di attivazione (dipende dalla durata del piano, vedi 2.1).
 - [ ] 2.4 Versione markdown di ogni pagina (.md o Accept: text/markdown), elencata in llms.txt.
+      Fatto il 30/12: prima parte, la scheda gara. Ogni scheda ha la versione markdown all'indirizzo
+      della scheda più /md (per esempio /en/races/ironman-frankfurt/md), nelle 12 lingue: fatti chiave,
+      percorso, split, consigli, viaggio, domande frequenti e link alle pagine di approfondimento, dagli
+      stessi dati della pagina (lib/site/raceMarkdown.ts, app/[lang]/[section]/[slug]/md/route.ts).
+      Risponde text/markdown con canonical alla scheda e noindex; citata in llms.txt.
+      Restano: pagine di approfondimento (iscrizione, meteo, risultati), hub, coach; Accept: text/markdown.
 - [ ] 2.5 Obiettivo "iscrizione" in DataFast e lettura per sorgente.
 - [ ] 2.6 Pagine hub per i prompt a zero: calendario per paese e mese, calcolatore e coach.
 Poi, a coda finita: la "pagina del giorno" (vedi sotto).
@@ -135,3 +141,5 @@ Poi, a coda finita: la "pagina del giorno" (vedi sotto).
 - 29/12/2026: il server MCP pubblico ha lo strumento get_race_info, iscrizione e prezzi, orari, tempi massimi,
   meteo storico e acqua di una gara (seconda parte del punto 2.3).
 - 29/12/2026: /.well-known/mcp.json pubblico, con l'ok di Marco (chiude il punto 2.2).
+- 30/12/2026: ogni scheda gara ha la versione markdown all'indirizzo della scheda più /md, citata in
+  llms.txt (prima parte del punto 2.4).
