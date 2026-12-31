@@ -317,3 +317,14 @@ export function dataFacetsFor(facts: Record<string, unknown> | null, reviewsCoun
   if (o?.cutoffs?.length && o.cutoffs.length + (o.start_times?.length ?? 0) >= 3) out.push("cutoffs");
   return out;
 }
+
+// Domande della gara pertinenti a ogni facet (usate dalla pagina e dalla versione markdown).
+export const FACET_FAQ_RX: Record<Facet, RegExp> = {
+  swim: /nuot|swim|muta|wetsuit|acqua|water|mare|lago|neopren|natation|combinaison|natación|natação|zwem|svøm|sim|uinti|pływ/i,
+  bike: /bici|bike|cicl|vento|wind|salit|climb|rad|vélo|velo|fiets|cykel|sykkel|pyörä|rower/i,
+  run: /cors|run|marato|lauf|course à pied|carrera|corrida|loop|løb|löp|løp|juoks|bieg/i,
+  raceday: /cut|tempo|time|orari|schedule|zeit|partenza|start|t1|t2|cambio|transition/i,
+  travel: /hotel|dormire|aeroport|airport|arriv|parcheggi|parking|stay|unterkunft|flug|hébergement|alojamiento|alojamento|overnacht|boende|majoitus|nocleg/i,
+};
+// Fatti chiave (domanda e risposta) pertinenti a ogni facet.
+export const FACET_KEY_FACTS: Record<Facet, ("when" | "dist" | "water" | "weather" | "start" | "cutoff" | "reg" | "times")[]> = { swim: ["water", "start"], bike: ["weather"], run: ["weather"], raceday: ["when", "start", "cutoff", "weather"], travel: ["when"] };

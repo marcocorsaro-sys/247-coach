@@ -48,6 +48,8 @@ Every race guide is also available as plain markdown: add \`/md\` to the guide a
 Under each guide there are focused pages, present only when the data exists:
 
 ${FACETS.map((f) => `- \`/{race}/${FACET_I18N.en[f].slug}\`: ${FACET_I18N.en[f].label}`).join("\n")}
+
+These five course pages are also available as plain markdown: add \`/md\` to the page address. Example: ${u(exPath)}/${FACET_I18N.en.bike.slug}/md
 ${DATA_FACETS.map((f) => `- \`/{race}/${DATA_FACET_I18N.en[f].slug}\`: ${DATA_FACET_I18N.en[f].label}`).join("\n")}
 
 ## Results and athletes

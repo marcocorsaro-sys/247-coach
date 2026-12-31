@@ -101,7 +101,12 @@ Fronte 2, convertire il traffico agentico
       percorso, split, consigli, viaggio, domande frequenti e link alle pagine di approfondimento, dagli
       stessi dati della pagina (lib/site/raceMarkdown.ts, app/[lang]/[section]/[slug]/md/route.ts).
       Risponde text/markdown con canonical alla scheda e noindex; citata in llms.txt.
-      Restano: pagine di approfondimento (iscrizione, meteo, risultati), hub, coach; Accept: text/markdown.
+      Fatto il 31/12: seconda parte, le cinque pagine di percorso sotto la gara (nuoto, bici, corsa, giorno
+      gara, viaggio). Stesso indirizzo più /md (per esempio /en/races/ironman-frankfurt/bike-course/md):
+      fatti del tratto, segmenti, fatti chiave, split, logistica e luoghi, guida, domande, dagli stessi
+      dati della pagina (lib/site/facetMarkdown.ts, app/[lang]/[section]/[slug]/[article]/md/route.ts).
+      Le domande e i fatti chiave per pagina ora stanno in lib/site/facets.ts, usati da pagina e markdown.
+      Restano: pagine dei dati (iscrizione, meteo, risultati, cut-off), hub, coach; Accept: text/markdown.
 - [ ] 2.5 Obiettivo "iscrizione" in DataFast e lettura per sorgente.
 - [ ] 2.6 Pagine hub per i prompt a zero: calendario per paese e mese, calcolatore e coach.
 Poi, a coda finita: la "pagina del giorno" (vedi sotto).
@@ -143,3 +148,5 @@ Poi, a coda finita: la "pagina del giorno" (vedi sotto).
 - 29/12/2026: /.well-known/mcp.json pubblico, con l'ok di Marco (chiude il punto 2.2).
 - 30/12/2026: ogni scheda gara ha la versione markdown all'indirizzo della scheda più /md, citata in
   llms.txt (prima parte del punto 2.4).
+- 31/12/2026: le pagine di percorso di ogni gara (nuoto, bici, corsa, giorno gara, viaggio) hanno la
+  versione markdown all'indirizzo della pagina più /md, citata in llms.txt (seconda parte del punto 2.4).

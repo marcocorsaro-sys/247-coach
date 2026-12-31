@@ -17,9 +17,9 @@ import { BikeProfile } from "@/components/site/BikeProfile";
 import { PlacesSections, RaceKeyFacts } from "@/components/site/RaceContent";
 import KonaTable from "@/components/site/KonaTable";
 import { KONA } from "@/lib/site/kona";
-import { brandTitle, countryIso, countryName, keyFactsFaq, raceKeyFacts, raceName, raceNameSeo, raceOgImage, racePlace, social, type KeyFact } from "@/lib/site/raceSeo";
+import { brandTitle, countryIso, countryName, keyFactsFaq, raceKeyFacts, raceName, raceNameSeo, raceOgImage, racePlace, social } from "@/lib/site/raceSeo";
 import type { T } from "@/lib/i18n";
-import { DATA_FACET_I18N, FACET_I18N, FACET_UI, TOPIC_FACET, dataFacetBySlug, dataFacetBySlugAnyLang, dataFacetPath, dataFacetsFor, facetBySlug, facetBySlugAnyLang, facetPath, facetsFor, fillData, fillFacet, type DataFacet, type Facet } from "@/lib/site/facets";
+import { DATA_FACET_I18N, FACET_FAQ_RX, FACET_I18N, FACET_KEY_FACTS, FACET_UI, TOPIC_FACET, dataFacetBySlug, dataFacetBySlugAnyLang, dataFacetPath, dataFacetsFor, facetBySlug, facetBySlugAnyLang, facetPath, facetsFor, fillData, fillFacet, type DataFacet, type Facet } from "@/lib/site/facets";
 import { DataFacetBody, type FactsRow } from "@/components/site/DataFacet";
 import { DATA_UI } from "@/lib/site/dataUi";
 import { SITE, articleLd, breadcrumbLd, climateDatasetLd, faqLd, offersLd, orgLd, placesLd, raceEventLd, resultsLd, segmentsLd, shopsLd, eventId } from "@/lib/site/jsonld";
@@ -28,13 +28,6 @@ export const revalidate = 3600;
 type Props = { params: Promise<{ lang: string; section: string; slug: string; article: string }> };
 
 const LEG_FACET: Record<string, "swim" | "bike" | "run"> = { swim: "swim", bike: "bike", run: "run" };
-const FAQ_RX: Record<Facet, RegExp> = {
-  swim: /nuot|swim|muta|wetsuit|acqua|water|mare|lago|neopren|natation|combinaison|natación|natação|zwem|svøm|sim|uinti|pływ/i,
-  bike: /bici|bike|cicl|vento|wind|salit|climb|rad|vélo|velo|fiets|cykel|sykkel|pyörä|rower/i,
-  run: /cors|run|marato|lauf|course à pied|carrera|corrida|loop|løb|löp|løp|juoks|bieg/i,
-  raceday: /cut|tempo|time|orari|schedule|zeit|partenza|start|t1|t2|cambio|transition/i,
-  travel: /hotel|dormire|aeroport|airport|arriv|parcheggi|parking|stay|unterkunft|flug|hébergement|alojamiento|alojamento|overnacht|boende|majoitus|nocleg/i,
-};
 
 /** SportsEvent della gara con luogo nella lingua della pagina, coordinate e prezzi ufficiali se presenti. */
 function eventLd(r: Race, lang: Lang, t: T, facts: FactsRow | null) {
@@ -47,8 +40,6 @@ const crumbs = (lang: Lang, t: T, r: Race, last: { name: string; url: string }) 
   { name: "24/7 Coach", url: `/${lang}` }, { name: t("nav.races"), url: racesPath(lang) },
   { name: `${raceName(r)} ${r.race_date?.slice(0, 4) ?? ""}`.trim(), url: racePath(r, lang) }, last,
 ]);
-// Fatti chiave (domanda e risposta) pertinenti a ogni facet.
-const FACET_FACTS: Record<Facet, KeyFact["id"][]> = { swim: ["water", "start"], bike: ["weather"], run: ["weather"], raceday: ["when", "start", "cutoff", "weather"], travel: ["when"] };
 
 function facetData(b: RaceBundle, lang: Lang, f: Facet, geo?: string | null) {
   const r = b.race;
@@ -156,13 +147,13 @@ async function FacetPage({ b, lang, f, facets, dfs, facts }: { b: RaceBundle; la
   const leg = LEG_FACET[f];
   const bullets = leg ? r.legs?.[leg]?.bullets ?? [] : [];
   const segs = leg ? b.segments.filter((s) => s.leg === leg) : [];
-  const faq = (r.faq ?? []).filter((x) => FAQ_RX[f].test(`${x.q} ${x.a}`)).slice(0, 6);
+  const faq = (r.faq ?? []).filter((x) => FACET_FAQ_RX[f].test(`${x.q} ${x.a}`)).slice(0, 6);
   const places = f === "travel" ? b.places : [];
   const wetsuitVotes = f === "swim" ? b.reviews.filter((x) => x.wetsuit != null) : [];
   const wetsuitYes = wetsuitVotes.filter((x) => x.wetsuit).length;
   const alt = Object.fromEntries(LANGS.map((x) => [x, facetPath(racePath(r, x), x, f)]));
   const words = (art?.body_md ?? "").split(/\s+/).length + bullets.join(" ").split(/\s+/).length;
-  const keyFacts = raceKeyFacts(r, lang, t, facts, dfs).filter((x) => FACET_FACTS[f].includes(x.id));
+  const keyFacts = raceKeyFacts(r, lang, t, facts, dfs).filter((x) => FACET_KEY_FACTS[f].includes(x.id));
 
   const kpis: { v: string; l: string }[] = [];
   if (f === "swim") {
