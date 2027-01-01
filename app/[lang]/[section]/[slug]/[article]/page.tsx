@@ -19,7 +19,7 @@ import KonaTable from "@/components/site/KonaTable";
 import { KONA } from "@/lib/site/kona";
 import { brandTitle, countryIso, countryName, keyFactsFaq, raceKeyFacts, raceName, raceNameSeo, raceOgImage, racePlace, social } from "@/lib/site/raceSeo";
 import type { T } from "@/lib/i18n";
-import { DATA_FACET_I18N, FACET_FAQ_RX, FACET_I18N, FACET_KEY_FACTS, FACET_UI, TOPIC_FACET, dataFacetBySlug, dataFacetBySlugAnyLang, dataFacetPath, dataFacetsFor, facetBySlug, facetBySlugAnyLang, facetPath, facetsFor, fillData, fillFacet, type DataFacet, type Facet } from "@/lib/site/facets";
+import { DATA_FACET_I18N, DATA_FAQ_RX, FACET_FAQ_RX, FACET_I18N, FACET_KEY_FACTS, FACET_UI, TOPIC_FACET, dataFacetBySlug, dataFacetBySlugAnyLang, dataFacetPath, dataFacetsFor, facetBySlug, facetBySlugAnyLang, facetPath, facetsFor, fillData, fillFacet, type DataFacet, type Facet } from "@/lib/site/facets";
 import { DataFacetBody, type FactsRow } from "@/components/site/DataFacet";
 import { DATA_UI } from "@/lib/site/dataUi";
 import { SITE, articleLd, breadcrumbLd, climateDatasetLd, faqLd, offersLd, orgLd, placesLd, raceEventLd, resultsLd, segmentsLd, shopsLd, eventId } from "@/lib/site/jsonld";
@@ -445,13 +445,3 @@ async function DataPage({ b, lang, f, facets, dfs, facts }: { b: RaceBundle; lan
     </div>
   );
 }
-
-const DATA_FAQ_RX: Record<DataFacet, RegExp> = {
-  results: /risultat|result|vincit|winner|record|classific|ergebnis|résultat|resultado|uitslag|tulok|wynik/i,
-  registration: /iscri|regist|prezz|price|cost|anmeld|inscri|inschrij|tilmeld|anmäl|påmeld|ilmoit|zapis|quota|fee/i,
-  weather: /meteo|weather|caldo|heat|vento|wind|temperat|pioggia|rain|wetter|météo|clima|weer|vejr|väder|vær|sää|pogod|muta|wetsuit/i,
-  bikeshops: /meccanic|mechanic|negozi|shop|ricambi|spare|noleggi|rental|bike check|officin/i,
-  reviews: /recension|review|opinion|esperien|experience|erfahr|avis|ervaring|anmeld|omdöm|arvost|opini/i,
-  qualification: /slot|kona|nizza|nice|mondial|world champ|qualific|roll.?down|wm|mundial|vm|mm-|mś/i,
-  cutoffs: /cut.?off|cancell|tempo massim|time limit|zeitlimit|barrière|corte|tijdslimiet|tidsgræns|tidsgräns|tidsgrens|aikaraj|limit/i,
-};

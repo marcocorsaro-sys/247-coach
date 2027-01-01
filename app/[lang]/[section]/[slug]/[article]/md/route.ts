@@ -1,11 +1,13 @@
-// Pagine di percorso di una gara in markdown: /{lingua}/{gare}/{gara}/{pagina}/md, per nuoto,
-// bici, corsa, giorno gara e viaggio. Per gli assistenti AI che leggono la pagina per rispondere:
+// Pagine sotto una gara in markdown: /{lingua}/{gare}/{gara}/{pagina}/md, per nuoto, bici, corsa,
+// giorno gara e viaggio, e per le pagine dei dati (risultati, iscrizione, meteo, tempi massimi). Per gli assistenti AI che leggono la pagina per rispondere:
 // stesso contenuto, senza HTML. La pagina canonica resta quella HTML (Link rel="canonical" e
 // X-Robots-Tag noindex: non è un doppione per Google).
 import { isAiCoachMode } from "@/lib/ai/mode";
 import { isLang, RACES_SEG } from "@/lib/i18n/config";
 import { getDict, tr } from "@/lib/i18n";
-import { dataFacetsFor, facetBySlug, facetPath, facetsFor } from "@/lib/site/facets";
+import { dataFacetBySlug, dataFacetPath, dataFacetsFor, facetBySlug, facetPath, facetsFor } from "@/lib/site/facets";
+import { dataMarkdown, MD_DATA_FACETS } from "@/lib/site/dataMarkdown";
+import type { FactsRow } from "@/components/site/DataFacet";
 import { facetMarkdown } from "@/lib/site/facetMarkdown";
 import { KONA } from "@/lib/site/kona";
 import { SITE } from "@/lib/site/jsonld";
@@ -20,18 +22,23 @@ export async function GET(_req: Request, { params }: { params: Promise<{ lang: s
   const { lang, section, slug, article } = await params;
   if (!isLang(lang) || section !== RACES_SEG[lang]) return gone();
   const f = facetBySlug(lang, article);
-  if (!f) return gone();
+  const df = f ? null : dataFacetBySlug(lang, article);
+  if (!f && !(df && MD_DATA_FACETS.includes(df))) return gone();
   const b = await getRaceBundleBySeg(slug, lang);
   if (!b || slug !== raceSeg(b.race)) return gone();
   const facets = facetsFor(b);
-  if (!facets.includes(f)) return gone();
+  if (f && !facets.includes(f)) return gone();
   const [dict, facts] = await Promise.all([getDict(lang), getRaceFacts(b.race.id)]);
   const dfs = dataFacetsFor(facts as Record<string, unknown> | null, b.reviews.length, { slotTable: !!KONA[b.race.slug] });
-  return new Response(facetMarkdown(b, lang, tr(dict), f, facets, facts, dfs), {
+  if (df && (!facts || !dfs.includes(df))) return gone();
+  const rp = racePath(b.race, lang);
+  const body = f ? facetMarkdown(b, lang, tr(dict), f, facets, facts, dfs) : dataMarkdown(b, lang, tr(dict), df!, facets, facts as FactsRow, dfs);
+  const canonical = f ? facetPath(rp, lang, f) : dataFacetPath(rp, lang, df!);
+  return new Response(body, {
     headers: {
       "Content-Type": "text/markdown; charset=utf-8",
       "Content-Language": lang,
-      Link: `<${SITE}${facetPath(racePath(b.race, lang), lang, f)}>; rel="canonical"`,
+      Link: `<${SITE}${canonical}>; rel="canonical"`,
       "X-Robots-Tag": "noindex",
       "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
     },

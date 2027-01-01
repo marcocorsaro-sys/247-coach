@@ -106,7 +106,12 @@ Fronte 2, convertire il traffico agentico
       fatti del tratto, segmenti, fatti chiave, split, logistica e luoghi, guida, domande, dagli stessi
       dati della pagina (lib/site/facetMarkdown.ts, app/[lang]/[section]/[slug]/[article]/md/route.ts).
       Le domande e i fatti chiave per pagina ora stanno in lib/site/facets.ts, usati da pagina e markdown.
-      Restano: pagine dei dati (iscrizione, meteo, risultati, cut-off), hub, coach; Accept: text/markdown.
+      Fatto il 1/1/2027: terza parte, le pagine dei dati sotto la gara: risultati, iscrizione e prezzi,
+      meteo e acqua, tempi massimi. Stesso indirizzo più /md (per esempio
+      /en/races/ironman-frankfurt/weather-and-water-temperature/md): numeri, tabelle, fonte e domande,
+      dagli stessi dati della pagina (lib/site/dataMarkdown.ts, stessa rotta delle pagine di percorso).
+      Le domande per pagina dei dati (DATA_FAQ_RX) ora stanno in lib/site/facets.ts.
+      Restano: negozi bici, recensioni e slot mondiali, hub, coach; Accept: text/markdown.
 - [ ] 2.5 Obiettivo "iscrizione" in DataFast e lettura per sorgente.
 - [ ] 2.6 Pagine hub per i prompt a zero: calendario per paese e mese, calcolatore e coach.
 Poi, a coda finita: la "pagina del giorno" (vedi sotto).
@@ -150,3 +155,5 @@ Poi, a coda finita: la "pagina del giorno" (vedi sotto).
   llms.txt (prima parte del punto 2.4).
 - 31/12/2026: le pagine di percorso di ogni gara (nuoto, bici, corsa, giorno gara, viaggio) hanno la
   versione markdown all'indirizzo della pagina più /md, citata in llms.txt (seconda parte del punto 2.4).
+- 1/1/2027: le pagine dei dati di ogni gara (risultati, iscrizione, meteo e acqua, tempi massimi) hanno la
+  versione markdown all'indirizzo della pagina più /md, citata in llms.txt (terza parte del punto 2.4).

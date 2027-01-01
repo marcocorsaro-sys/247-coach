@@ -318,6 +318,17 @@ export function dataFacetsFor(facts: Record<string, unknown> | null, reviewsCoun
   return out;
 }
 
+// Domande della gara pertinenti a ogni pagina dei dati (usate dalla pagina e dalla versione markdown).
+export const DATA_FAQ_RX: Record<DataFacet, RegExp> = {
+  results: /risultat|result|vincit|winner|record|classific|ergebnis|résultat|resultado|uitslag|tulok|wynik/i,
+  registration: /iscri|regist|prezz|price|cost|anmeld|inscri|inschrij|tilmeld|anmäl|påmeld|ilmoit|zapis|quota|fee/i,
+  weather: /meteo|weather|caldo|heat|vento|wind|temperat|pioggia|rain|wetter|météo|clima|weer|vejr|väder|vær|sää|pogod|muta|wetsuit/i,
+  bikeshops: /meccanic|mechanic|negozi|shop|ricambi|spare|noleggi|rental|bike check|officin/i,
+  reviews: /recension|review|opinion|esperien|experience|erfahr|avis|ervaring|anmeld|omdöm|arvost|opini/i,
+  qualification: /slot|kona|nizza|nice|mondial|world champ|qualific|roll.?down|wm|mundial|vm|mm-|mś/i,
+  cutoffs: /cut.?off|cancell|tempo massim|time limit|zeitlimit|barrière|corte|tijdslimiet|tidsgræns|tidsgräns|tidsgrens|aikaraj|limit/i,
+};
+
 // Domande della gara pertinenti a ogni facet (usate dalla pagina e dalla versione markdown).
 export const FACET_FAQ_RX: Record<Facet, RegExp> = {
   swim: /nuot|swim|muta|wetsuit|acqua|water|mare|lago|neopren|natation|combinaison|natación|natação|zwem|svøm|sim|uinti|pływ/i,
