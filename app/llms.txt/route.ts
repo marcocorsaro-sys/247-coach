@@ -52,7 +52,7 @@ ${FACETS.map((f) => `- \`/{race}/${FACET_I18N.en[f].slug}\`: ${FACET_I18N.en[f].
 These five course pages are also available as plain markdown: add \`/md\` to the page address. Example: ${u(exPath)}/${FACET_I18N.en.bike.slug}/md
 ${DATA_FACETS.map((f) => `- \`/{race}/${DATA_FACET_I18N.en[f].slug}\`: ${DATA_FACET_I18N.en[f].label}`).join("\n")}
 
-The results, registration, weather and cut-off pages are also available as plain markdown: add \`/md\` to the page address. Example: ${u(exPath)}/${DATA_FACET_I18N.en.weather.slug}/md
+The results, registration, weather, cut-off and bike shop pages are also available as plain markdown: add \`/md\` to the page address. Example: ${u(exPath)}/${DATA_FACET_I18N.en.weather.slug}/md
 
 ## Results and athletes
 

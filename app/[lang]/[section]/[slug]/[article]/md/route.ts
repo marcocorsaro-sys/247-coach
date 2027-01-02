@@ -1,5 +1,5 @@
 // Pagine sotto una gara in markdown: /{lingua}/{gare}/{gara}/{pagina}/md, per nuoto, bici, corsa,
-// giorno gara e viaggio, e per le pagine dei dati (risultati, iscrizione, meteo, tempi massimi). Per gli assistenti AI che leggono la pagina per rispondere:
+// giorno gara e viaggio, e per le pagine dei dati (risultati, iscrizione, meteo, tempi massimi, negozi bici). Per gli assistenti AI che leggono la pagina per rispondere:
 // stesso contenuto, senza HTML. La pagina canonica resta quella HTML (Link rel="canonical" e
 // X-Robots-Tag noindex: non è un doppione per Google).
 import { isAiCoachMode } from "@/lib/ai/mode";

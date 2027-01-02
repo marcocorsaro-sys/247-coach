@@ -111,7 +111,11 @@ Fronte 2, convertire il traffico agentico
       /en/races/ironman-frankfurt/weather-and-water-temperature/md): numeri, tabelle, fonte e domande,
       dagli stessi dati della pagina (lib/site/dataMarkdown.ts, stessa rotta delle pagine di percorso).
       Le domande per pagina dei dati (DATA_FAQ_RX) ora stanno in lib/site/facets.ts.
-      Restano: negozi bici, recensioni e slot mondiali, hub, coach; Accept: text/markdown.
+      Fatto il 2/1/2027: quarta parte, la pagina dei negozi bici e meccanici sotto la gara. Stesso
+      indirizzo più /md (per esempio /en/races/ironman-frankfurt/bike-shops-and-mechanics/md): per ogni
+      negozio distanza, voto, riparazioni e noleggio, indirizzo, orari, telefono, sito e mappa, con la
+      fonte, dagli stessi dati della pagina (lib/site/dataMarkdown.ts, MD_DATA_FACETS).
+      Restano: recensioni e slot mondiali, hub, coach; Accept: text/markdown.
 - [ ] 2.5 Obiettivo "iscrizione" in DataFast e lettura per sorgente.
 - [ ] 2.6 Pagine hub per i prompt a zero: calendario per paese e mese, calcolatore e coach.
 Poi, a coda finita: la "pagina del giorno" (vedi sotto).
@@ -157,3 +161,5 @@ Poi, a coda finita: la "pagina del giorno" (vedi sotto).
   versione markdown all'indirizzo della pagina più /md, citata in llms.txt (seconda parte del punto 2.4).
 - 1/1/2027: le pagine dei dati di ogni gara (risultati, iscrizione, meteo e acqua, tempi massimi) hanno la
   versione markdown all'indirizzo della pagina più /md, citata in llms.txt (terza parte del punto 2.4).
+- 2/1/2027: la pagina dei negozi bici e meccanici di ogni gara ha la versione markdown all'indirizzo della
+  pagina più /md, citata in llms.txt (quarta parte del punto 2.4).

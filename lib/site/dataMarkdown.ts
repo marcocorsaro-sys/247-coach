@@ -1,7 +1,7 @@
 // Versione markdown delle pagine dei dati sotto una gara: risultati, iscrizione e prezzi, meteo e
-// acqua, tempi massimi, per gli assistenti AI (piano SEO/GEO, punto 2.4). Stessi dati e stesse
+// acqua, tempi massimi, negozi bici, per gli assistenti AI (piano SEO/GEO, punto 2.4). Stessi dati e stesse
 // etichette della pagina (components/site/DataFacet.tsx): nessun testo proprio oltre ai titoli
-// già presenti nel sito. Negozi bici, recensioni e slot mondiali restano solo in HTML.
+// già presenti nel sito. Recensioni e slot mondiali restano solo in HTML.
 import { LOCALE, type Lang } from "@/lib/i18n/config";
 import type { T } from "@/lib/i18n";
 import type { FactsRow } from "@/components/site/DataFacet";
@@ -13,7 +13,7 @@ import { raceName, raceNameSeo } from "@/lib/site/raceSeo";
 import { racePath, type RaceBundle } from "@/lib/site/races";
 
 /** Pagine dei dati che hanno la versione markdown. */
-export const MD_DATA_FACETS: DataFacet[] = ["results", "registration", "weather", "cutoffs"];
+export const MD_DATA_FACETS: DataFacet[] = ["results", "registration", "weather", "cutoffs", "bikeshops"];
 
 const one = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
 const cell = (s: string | number | null | undefined) => one(s == null ? "" : String(s)).replace(/\|/g, "/");
@@ -89,6 +89,20 @@ export function dataMarkdown(b: RaceBundle, lang: Lang, t: T, f: DataFacet, face
     out.push(`## ${u.cutoffs}`, "", ...o.cutoffs.map((c) => `- **${one(c.name)}**: ${one(c.time)}${one(c.notes) ? ` (${one(c.notes)})` : ""}`), "");
     if (o.start_times?.length) out.push(`## ${u.starts}`, "", ...o.start_times.map((s) => `- ${one(s.label)}: ${one(s.time)}`), "");
     out.push(src(checked, facts.official_url), "");
+  }
+
+  if (f === "bikeshops" && facts.bike_shops?.length) {
+    out.push(u.shopsNote, "");
+    for (const s of facts.bike_shops) {
+      const map = s.url ?? `https://www.openstreetmap.org/?mlat=${s.lat}&mlon=${s.lon}#map=17/${s.lat}/${s.lon}`;
+      out.push(`## ${cell(s.name)}`, "", ...[
+        `- ${[`${n1(s.km)} km`, s.rating ? `★ ${n1(s.rating)}${s.reviews ? ` (${s.reviews})` : ""}` : "", s.repair ? u.repair : "", s.rental ? u.rental : ""].filter(Boolean).join(" · ")}`,
+        one(s.address) ? `- ${one(s.address)}` : "",
+        one(s.hours) ? `- ${u.hours}: ${one(s.hours)}` : "",
+        `- ${[one(s.phone), s.website ? `[${u.site}](${s.website})` : "", `[${u.map}](${map})`].filter(Boolean).join(" · ")}`,
+      ].filter(Boolean), "");
+    }
+    out.push(facts.bike_shops.some((x) => x.source === "google") ? src("Google Maps", "https://www.google.com/maps") : src("© OpenStreetMap contributors (ODbL)", "https://www.openstreetmap.org/copyright"), "");
   }
 
   const faq = (r.faq ?? []).filter((x) => one(x.q) && one(x.a) && DATA_FAQ_RX[f].test(`${x.q} ${x.a}`)).slice(0, 6);
